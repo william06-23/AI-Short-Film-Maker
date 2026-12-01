@@ -125,7 +125,7 @@ export async function POST(request: Request) {
         resultDir,
       ],
       {
-        env: childEnv,
+        env: childEnv as NodeJS.ProcessEnv,
         maxBuffer: 20 * 1024 * 1024,
         timeout: 280_000,
       }
