@@ -19,6 +19,11 @@ export const FLUX_IP_ADAPTER = {
 /** Max bytes accepted for a single client-supplied data URI upload. */
 export const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 
+export function getHostFalKey(): string | null {
+  const key = process.env.FAL_KEY?.trim();
+  return key ? key : null;
+}
+
 export type FalFile = {
   url: string;
   content_type?: string;

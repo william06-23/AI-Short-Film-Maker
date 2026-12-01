@@ -31,7 +31,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Optional `SADTALKER_ROOT` for local lipsync.
 - Do not log or echo secret values. Do not put keys in client bundles (`NEXT_PUBLIC_*`).
 - `uploadMediaUrl` accepts **only** `data:` URIs (uploads to fal storage). Never forward client remote URLs into model inputs.
-- Auth: `src/lib/api-auth.ts`. BYOK only via `x-fal-key` (never logged). No shared access password; host `FAL_KEY` is not used for visitor generate. SadTalker child gets a minimal env (no secrets).
+- Auth: `src/lib/api-auth.ts`. Password unlocks host `FAL_KEY` (fail + spend caps) or BYOK `x-fal-key` (never logged). Prefer private visibility while using the shared password. SadTalker child gets a minimal env (no secrets).
 - Generate routes use per-caller rate limits + text/payload caps.
 - Client persistence: `src/lib/local-media.ts` (IndexedDB). Fal CDN outputs are localized via `/api/media/localize` (fal hosts only) then stashed as `local-media:` blobs.
 

@@ -255,12 +255,12 @@ export async function generateCharacterViews(
 
 function authErrorMessage(code: string): string {
   if (code === "unauthorized") {
-    return "Unlock generate (top right) with your fal.ai API key.";
+    return "Unlock generate (top right): access password or your own fal key.";
   }
   if (code === "invalid_byok") {
     return "That fal API key does not look valid.";
   }
-  return "No fal key available. Paste your fal.ai API key in Unlock generate.";
+  return "No fal key available. Unlock with the password or paste your own key.";
 }
 
 /** Costume generation uses the accepted base views as IP-Adapter input via Flux General. */

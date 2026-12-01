@@ -157,11 +157,11 @@ export async function runLipsyncAndAudio(
     if (!ttsRes.ok || !ttsData.audioUrl) {
       throw new Error(
         ttsData.error === "unauthorized"
-          ? "Unlock generate (top right) with your fal.ai API key."
+          ? "Unlock generate (top right): access password or your own fal key."
           : ttsData.error === "invalid_byok"
             ? "That fal API key does not look valid."
             : ttsData.error === "missing_fal_key"
-              ? "No fal key available. Paste your fal.ai API key in Unlock generate."
+              ? "No fal key available. Unlock with the password or paste your own key."
               : ttsData.message || ttsData.error || "TTS failed"
       );
     }
