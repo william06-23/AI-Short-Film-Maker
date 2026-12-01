@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 
 import {
+  assertDataUriOrEmpty,
+  clampText,
+  rateLimit,
+} from "@/lib/api-guard";
+import {
   FAL_MODELS,
   FLUX_IP_ADAPTER,
   falSubscribe,
@@ -105,6 +110,9 @@ async function generateOneView(opts: {
 
 export async function POST(request: Request) {
   try {
+    const limited = rateLimit(request, "character", 6);
+    if (limited) return limited;
+
     if (!getFalKey()) {
       return NextResponse.json(
         {
@@ -117,11 +125,15 @@ export async function POST(request: Request) {
     }
 
     const body = (await request.json()) as Body;
-    const name = body.name?.trim() ?? "";
-    const description = body.description?.trim() ?? "";
+    const name = clampText(body.name, 120, "name");
+    const description = clampText(body.description, 4000, "description");
     const mode = body.mode === "costume" ? "costume" : "base";
-    const costumeDescription = body.costumeDescription?.trim() ?? "";
-    const attempt = Number(body.attempt ?? 1) || 1;
+    const costumeDescription = clampText(
+      body.costumeDescription,
+      4000,
+      "costumeDescription"
+    );
+    const attempt = Math.min(50, Math.max(1, Number(body.attempt ?? 1) || 1));
 
     if (!name || !description) {
       return NextResponse.json(
@@ -136,11 +148,17 @@ export async function POST(request: Request) {
       );
     }
 
+    const referenceImage = assertDataUriOrEmpty(
+      body.referenceImage,
+      "referenceImage"
+    );
+    const baseFrontUrl = assertDataUriOrEmpty(
+      body.baseFrontUrl,
+      "baseFrontUrl"
+    );
+
     let referenceUrl: string | null = null;
-    const source =
-      mode === "costume"
-        ? body.baseFrontUrl || body.referenceImage
-        : body.referenceImage;
+    const source = mode === "costume" ? baseFrontUrl || referenceImage : referenceImage;
     if (source) {
       referenceUrl = await uploadMediaUrl(
         source,

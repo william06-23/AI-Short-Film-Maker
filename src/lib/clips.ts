@@ -1,4 +1,5 @@
 import type { Character, Scene, SceneClip } from "@/lib/types";
+import { mediaToDataUri, stashMedia } from "@/lib/local-media";
 import { isTestModeEnabled, generationDelay } from "@/lib/test-mode";
 
 export const CLIP_DURATION_SEC = 5;
@@ -225,14 +226,21 @@ export async function generateClipMedia(
   );
 
   try {
+    const inlineRefs = await Promise.all(
+      referenceImageUrls.map((url) => mediaToDataUri(url))
+    );
+    const inlineFirst = firstFrameUrl
+      ? await mediaToDataUri(firstFrameUrl)
+      : null;
+
     const res = await fetch("/api/generate/clip", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         prompt: clip.prompt,
         durationSec: clip.durationSec,
-        referenceImageUrls,
-        firstFrameUrl,
+        referenceImageUrls: inlineRefs,
+        firstFrameUrl: inlineFirst,
         attempt,
       }),
     });
@@ -248,7 +256,7 @@ export async function generateClipMedia(
       }
       throw new Error(data.message || data.error || "Clip generation failed");
     }
-    return data.mediaUrl;
+    return stashMedia(data.mediaUrl);
   } catch (error) {
     if (error instanceof Error && error.message === "missing_fal_key") {
       await generationDelay(700 + attempt * 90);

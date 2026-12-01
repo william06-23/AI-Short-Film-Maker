@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AudioStudio } from "@/components/audio-studio";
 import { CharacterDesigner } from "@/components/character-designer";
@@ -12,6 +12,7 @@ import { StepPlaceholder } from "@/components/step-placeholder";
 import { TestModeToggle } from "@/components/test-mode-toggle";
 import { createEmptyScript } from "@/lib/audio";
 import { createInitialCharacters } from "@/lib/characters";
+import { loadProject, saveProject } from "@/lib/local-media";
 import { createInitialScenes } from "@/lib/scenes";
 import { setTestModeEnabled } from "@/lib/test-mode";
 import type {
@@ -23,6 +24,7 @@ import type {
 } from "@/lib/types";
 
 export function FilmStudio() {
+  const [ready, setReady] = useState(false);
   const [activeStep, setActiveStep] = useState<PipelineStepId>("characters");
   const [testMode, setTestMode] = useState(false);
   const [characters, setCharacters] = useState<Character[]>(() =>
@@ -33,6 +35,66 @@ export function FilmStudio() {
     {}
   );
   const [script, setScript] = useState<FilmScript>(() => createEmptyScript());
+  const [saveNote, setSaveNote] = useState<string | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const saved = await loadProject();
+        if (cancelled || !saved) return;
+        if (saved.activeStep) {
+          setActiveStep(saved.activeStep as PipelineStepId);
+        }
+        setTestMode(Boolean(saved.testMode));
+        setTestModeEnabled(Boolean(saved.testMode));
+        if (Array.isArray(saved.characters) && saved.characters.length > 0) {
+          setCharacters(saved.characters as Character[]);
+        }
+        if (Array.isArray(saved.scenes) && saved.scenes.length > 0) {
+          setScenes(saved.scenes as Scene[]);
+        }
+        if (saved.clipsByScene && typeof saved.clipsByScene === "object") {
+          setClipsByScene(saved.clipsByScene as Record<string, SceneClip[]>);
+        }
+        if (saved.script && typeof saved.script === "object") {
+          setScript(saved.script as FilmScript);
+        }
+      } finally {
+        if (!cancelled) setReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      void saveProject({
+        activeStep,
+        testMode,
+        characters,
+        scenes,
+        clipsByScene,
+        script,
+        updatedAt: Date.now(),
+      })
+        .then(() => {
+          setSaveNote("Saved on this device");
+          window.setTimeout(() => setSaveNote(null), 1600);
+        })
+        .catch(() => {
+          setSaveNote("Could not save locally");
+        });
+    }, 450);
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    };
+  }, [ready, activeStep, testMode, characters, scenes, clipsByScene, script]);
 
   function handleCharactersChange(next: Character[]) {
     const selectableIds = new Set(
@@ -74,6 +136,14 @@ export function FilmStudio() {
     activeStep === "audio" ||
     activeStep === "export";
 
+  if (!ready) {
+    return (
+      <div className="flex h-svh items-center justify-center bg-canvas text-sm text-muted-foreground">
+        Loading saved project…
+      </div>
+    );
+  }
+
   return (
     <div className="relative flex h-svh overflow-hidden bg-canvas text-foreground">
       <div className="pointer-events-none absolute inset-0 bg-studio-glow" aria-hidden />
@@ -88,7 +158,14 @@ export function FilmStudio() {
       </div>
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center justify-end border-b border-border/60 bg-background/70 px-3 py-2 backdrop-blur">
+        <div className="flex shrink-0 items-center justify-end gap-3 border-b border-border/60 bg-background/70 px-3 py-2 backdrop-blur">
+          {saveNote ? (
+            <p className="text-[11px] text-muted-foreground">{saveNote}</p>
+          ) : (
+            <p className="text-[11px] text-muted-foreground">
+              Project + media saved in this browser
+            </p>
+          )}
           <TestModeToggle
             enabled={testMode}
             onChange={(enabled) => {

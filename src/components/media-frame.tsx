@@ -1,6 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { isVideoUrl } from "@/lib/media";
+import {
+  getStoredMedia,
+  isLocalMediaRef,
+  resolveMediaUrl,
+} from "@/lib/local-media";
 import { cn } from "@/lib/utils";
 
 type MediaFrameProps = {
@@ -20,6 +27,34 @@ export function MediaFrame({
   autoPlay = false,
   controls = false,
 }: MediaFrameProps) {
+  const [resolved, setResolved] = useState<string | null>(null);
+  const [asVideo, setAsVideo] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setResolved(null);
+    setAsVideo(false);
+    void (async () => {
+      try {
+        if (src && isLocalMediaRef(src)) {
+          const stored = await getStoredMedia(src);
+          if (!cancelled && stored?.mimeType.startsWith("video/")) {
+            setAsVideo(true);
+          }
+        } else if (isVideoUrl(src)) {
+          if (!cancelled) setAsVideo(true);
+        }
+        const url = await resolveMediaUrl(src);
+        if (!cancelled) setResolved(url);
+      } catch {
+        if (!cancelled) setResolved(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+
   if (!src) {
     return (
       <div
@@ -33,10 +68,23 @@ export function MediaFrame({
     );
   }
 
-  if (isVideoUrl(src)) {
+  if (!resolved) {
+    return (
+      <div
+        className={cn(
+          "flex items-center justify-center bg-muted/30 text-xs text-muted-foreground",
+          className
+        )}
+      >
+        Loading…
+      </div>
+    );
+  }
+
+  if (asVideo || isVideoUrl(resolved)) {
     return (
       <video
-        src={src}
+        src={resolved}
         className={cn("object-cover", className)}
         muted={muted}
         autoPlay={autoPlay}
@@ -48,5 +96,7 @@ export function MediaFrame({
   }
 
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={alt} className={cn("object-cover", className)} />;
+  return (
+    <img src={resolved} alt={alt} className={cn("object-cover", className)} />
+  );
 }

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { MediaFrame } from "@/components/media-frame";
+import { ResolvedAudio } from "@/components/resolved-audio";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { createDialogueLine, runLipsyncAndAudio } from "@/lib/audio";
@@ -459,13 +460,7 @@ export function AudioStudio({
                         <p className="text-[11px] text-muted-foreground">
                           Generated audio
                         </p>
-                        {line.audioUrl ? (
-                          <audio controls src={line.audioUrl} className="w-full" />
-                        ) : (
-                          <div className="flex h-10 items-center rounded-lg border border-dashed border-border px-2 text-xs text-muted-foreground">
-                            No audio yet
-                          </div>
-                        )}
+                        <ResolvedAudio src={line.audioUrl} className="w-full" />
 
                         <label className="block space-y-1 text-[11px] text-muted-foreground">
                           Pitch ({line.pitch.toFixed(2)})

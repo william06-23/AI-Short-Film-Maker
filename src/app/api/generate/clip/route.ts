@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 
 import {
+  assertDataUriOrEmpty,
+  clampText,
+  rateLimit,
+} from "@/lib/api-guard";
+import {
   FAL_MODELS,
   falSubscribe,
   getFalKey,
@@ -17,6 +22,9 @@ type Body = {
 
 export async function POST(request: Request) {
   try {
+    const limited = rateLimit(request, "clip", 4);
+    if (limited) return limited;
+
     if (!getFalKey()) {
       return NextResponse.json(
         {
@@ -29,7 +37,7 @@ export async function POST(request: Request) {
     }
 
     const body = (await request.json()) as Body;
-    const prompt = body.prompt?.trim() ?? "";
+    const prompt = clampText(body.prompt, 8000, "prompt");
     if (!prompt) {
       return NextResponse.json({ error: "prompt is required" }, { status: 400 });
     }
@@ -39,21 +47,27 @@ export async function POST(request: Request) {
       Math.max(2, Number(body.durationSec ?? 5) || 5)
     );
 
-    const rawRefs = (body.referenceImageUrls ?? []).filter(Boolean).slice(0, 9);
+    const rawRefs = (body.referenceImageUrls ?? []).filter(Boolean).slice(0, 6);
+    for (const [index, url] of rawRefs.entries()) {
+      assertDataUriOrEmpty(url, `referenceImageUrls[${index}]`);
+    }
+    const firstFrame = assertDataUriOrEmpty(
+      body.firstFrameUrl,
+      "firstFrameUrl"
+    );
+
     const reference_image_urls = await Promise.all(
-      rawRefs.map((url, index) => uploadMediaUrl(url, `ref-${index + 1}`))
+      rawRefs.map((url, index) => uploadMediaUrl(url!, `ref-${index + 1}`))
     );
 
     let image_url: string | undefined;
-    if (body.firstFrameUrl) {
-      image_url = await uploadMediaUrl(body.firstFrameUrl, "first-frame");
+    if (firstFrame) {
+      image_url = await uploadMediaUrl(firstFrame, "first-frame");
     }
 
     const refLines =
       reference_image_urls.length > 0
-        ? reference_image_urls
-            .map((_, i) => `Image ${i + 1}`)
-            .join(", ")
+        ? reference_image_urls.map((_, i) => `Image ${i + 1}`).join(", ")
         : "";
 
     const fullPrompt = [

@@ -3,6 +3,10 @@ import type {
   CharacterCostume,
   CharacterViews,
 } from "@/lib/types";
+import {
+  mediaToDataUriOrNull,
+  stashMedia,
+} from "@/lib/local-media";
 import { isTestModeEnabled, generationDelay } from "@/lib/test-mode";
 
 export const VOICE_PRESETS = [
@@ -179,6 +183,14 @@ async function sampleCostumeViews(
   };
 }
 
+async function stashViews(views: CharacterViews): Promise<CharacterViews> {
+  return {
+    front: await stashMedia(views.front),
+    side: await stashMedia(views.side),
+    back: await stashMedia(views.back),
+  };
+}
+
 async function requestViews(body: Record<string, unknown>): Promise<CharacterViews> {
   const res = await fetch("/api/generate/character", {
     method: "POST",
@@ -196,7 +208,7 @@ async function requestViews(body: Record<string, unknown>): Promise<CharacterVie
     }
     throw new Error(data.message || data.error || "Character generation failed");
   }
-  return data.views;
+  return stashViews(data.views);
 }
 
 /** Base character always wears plain medium-gray clothes. Uses Flux Dev (+ IP-Adapter when a reference is set). */
@@ -212,7 +224,7 @@ export async function generateCharacterViews(
     return await requestViews({
       name: character.name,
       description: character.description,
-      referenceImage: character.referenceImage,
+      referenceImage: await mediaToDataUriOrNull(character.referenceImage),
       mode: "base",
       attempt,
     });
@@ -238,8 +250,8 @@ export async function generateCostumeViews(
     return await requestViews({
       name: character.name,
       description: character.description,
-      referenceImage: character.referenceImage,
-      baseFrontUrl: character.views?.front ?? null,
+      referenceImage: await mediaToDataUriOrNull(character.referenceImage),
+      baseFrontUrl: await mediaToDataUriOrNull(character.views?.front ?? null),
       mode: "costume",
       costumeDescription: costume.description,
       attempt,

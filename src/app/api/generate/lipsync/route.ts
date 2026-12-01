@@ -6,54 +6,24 @@ import { promisify } from "node:util";
 
 import { NextResponse } from "next/server";
 
+import { assertDataUriOrEmpty, rateLimit } from "@/lib/api-guard";
+
 const execFileAsync = promisify(execFile);
 
 type Body = {
   sourceImageUrl?: string | null;
   audioUrl?: string | null;
-  /** Optional original clip — kept when SadTalker is unavailable. */
   fallbackMediaUrl?: string | null;
 };
 
-async function fetchToFile(url: string, dest: string): Promise<void> {
-  if (url.startsWith("data:")) {
-    const comma = url.indexOf(",");
-    const meta = url.slice(5, comma);
-    const payload = url.slice(comma + 1);
-    const buf = meta.includes("base64")
-      ? Buffer.from(payload, "base64")
-      : Buffer.from(decodeURIComponent(payload), "utf8");
-    await writeFile(dest, buf);
-    return;
-  }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    throw new Error("Invalid media URL");
-  }
-  if (parsed.protocol !== "https:") {
-    throw new Error("Only https media URLs are allowed");
-  }
-  const host = parsed.hostname.toLowerCase();
-  const allowed =
-    host === "fal.media" ||
-    host.endsWith(".fal.media") ||
-    host.endsWith(".fal.ai") ||
-    host === "v3.fal.media";
-  if (!allowed) {
-    throw new Error("Media host is not allowed");
-  }
-
-  const res = await fetch(parsed.toString(), {
-    redirect: "error",
-    signal: AbortSignal.timeout(60_000),
-  });
-  if (!res.ok) {
-    throw new Error(`Failed to download media (${res.status})`);
-  }
-  const buf = Buffer.from(await res.arrayBuffer());
+async function dataUriToFile(url: string, dest: string): Promise<void> {
+  const comma = url.indexOf(",");
+  if (comma < 0) throw new Error("Invalid data URI");
+  const meta = url.slice(5, comma);
+  const payload = url.slice(comma + 1);
+  const buf = meta.includes("base64")
+    ? Buffer.from(payload, "base64")
+    : Buffer.from(decodeURIComponent(payload), "utf8");
   if (buf.byteLength > 40 * 1024 * 1024) {
     throw new Error("Media file too large");
   }
@@ -62,9 +32,19 @@ async function fetchToFile(url: string, dest: string): Promise<void> {
 
 export async function POST(request: Request) {
   try {
+    const limited = rateLimit(request, "lipsync", 6);
+    if (limited) return limited;
+
     const body = (await request.json()) as Body;
-    const sourceImageUrl = body.sourceImageUrl?.trim() || null;
-    const audioUrl = body.audioUrl?.trim() || null;
+    const sourceImageUrl = assertDataUriOrEmpty(
+      body.sourceImageUrl,
+      "sourceImageUrl"
+    );
+    const audioUrl = assertDataUriOrEmpty(body.audioUrl, "audioUrl");
+    const fallbackMediaUrl = assertDataUriOrEmpty(
+      body.fallbackMediaUrl,
+      "fallbackMediaUrl"
+    );
 
     if (!audioUrl) {
       return NextResponse.json({ error: "audioUrl is required" }, { status: 400 });
@@ -73,7 +53,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: "sourceImageUrl is required for SadTalker",
-          fallbackMediaUrl: body.fallbackMediaUrl ?? null,
+          fallbackMediaUrl: fallbackMediaUrl ?? null,
         },
         { status: 400 }
       );
@@ -86,7 +66,7 @@ export async function POST(request: Request) {
           error: "sadtalker_not_configured",
           message:
             "SadTalker is a local tool. Set SADTALKER_ROOT to a checkout of https://github.com/OpenTalker/SadTalker (with checkpoints). Returning audio only; original clip kept.",
-          lipsyncedMediaUrl: body.fallbackMediaUrl ?? sourceImageUrl,
+          lipsyncedMediaUrl: fallbackMediaUrl ?? sourceImageUrl,
           provider: "sadtalker-local",
           configured: false,
         },
@@ -99,8 +79,8 @@ export async function POST(request: Request) {
     const audioPath = join(work, "driven.mp3");
     const resultDir = join(work, "out");
 
-    await fetchToFile(sourceImageUrl, sourcePath);
-    await fetchToFile(audioUrl, audioPath);
+    await dataUriToFile(sourceImageUrl, sourcePath);
+    await dataUriToFile(audioUrl, audioPath);
 
     const script = join(process.cwd(), "scripts", "sadtalker_infer.py");
     const { stdout } = await execFileAsync(

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, Pause, Play } from "lucide-react";
 
 import { MediaFrame } from "@/components/media-frame";
+import { ResolvedAudio } from "@/components/resolved-audio";
 import { Button } from "@/components/ui/button";
 import { clipsForExport } from "@/lib/audio";
 import { keptDurationSec } from "@/lib/clips";
@@ -183,12 +184,10 @@ export function ExportStudio({
               {totalSec.toFixed(1)}s total
             </p>
             {active?.audioUrl ? (
-              <audio
-                key={active.audioUrl}
+              <ResolvedAudio
                 src={active.audioUrl}
                 autoPlay={playing}
                 className="mt-2 w-full max-w-sm"
-                controls
               />
             ) : null}
           </div>

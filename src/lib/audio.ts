@@ -1,4 +1,10 @@
 import type { DialogueLine, FilmScript, SceneClip } from "@/lib/types";
+import {
+  mediaToDataUri,
+  mediaToDataUriOrNull,
+  stashMedia,
+  stashMaybe,
+} from "@/lib/local-media";
 import { isTestModeEnabled, generationDelay } from "@/lib/test-mode";
 
 export function createEmptyScript(): FilmScript {
@@ -152,7 +158,7 @@ export async function runLipsyncAndAudio(
       }
       throw new Error(ttsData.message || ttsData.error || "TTS failed");
     }
-    audioUrl = ttsData.audioUrl;
+    audioUrl = await stashMedia(ttsData.audioUrl);
   } catch (error) {
     if (error instanceof Error && error.message.includes("missing_fal_key")) {
       return sampleLipsync(
@@ -169,9 +175,9 @@ export async function runLipsyncAndAudio(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      sourceImageUrl: face,
-      audioUrl,
-      fallbackMediaUrl: originalMediaUrl,
+      sourceImageUrl: face ? await mediaToDataUri(face) : null,
+      audioUrl: await mediaToDataUri(audioUrl),
+      fallbackMediaUrl: await mediaToDataUriOrNull(originalMediaUrl),
     }),
   });
   const lipsyncData = (await lipsyncRes.json()) as {
@@ -181,7 +187,6 @@ export async function runLipsyncAndAudio(
   };
 
   if (!lipsyncRes.ok) {
-    // Keep TTS audio even if SadTalker is missing / fails.
     return {
       audioUrl,
       lipsyncedMediaUrl: originalMediaUrl ?? face!,
@@ -191,7 +196,9 @@ export async function runLipsyncAndAudio(
   return {
     audioUrl,
     lipsyncedMediaUrl:
-      lipsyncData.lipsyncedMediaUrl ?? originalMediaUrl ?? face!,
+      (await stashMaybe(lipsyncData.lipsyncedMediaUrl)) ??
+      originalMediaUrl ??
+      face!,
   };
 }
 

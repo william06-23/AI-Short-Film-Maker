@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { clampText, rateLimit } from "@/lib/api-guard";
 import {
   FAL_MODELS,
   falSubscribe,
@@ -13,9 +14,8 @@ type Body = {
   voice?: string;
 };
 
-/** Map free-text voice notes to a named ElevenLabs preset when possible. */
 function pickVoice(voiceDescription: string, explicit?: string): string {
-  if (explicit?.trim()) return explicit.trim();
+  if (explicit?.trim()) return explicit.trim().slice(0, 120);
   const v = voiceDescription.toLowerCase();
   if (v.includes("warm") || v.includes("low")) return "Adam";
   if (v.includes("rough") || v.includes("texture")) return "Antoni";
@@ -26,6 +26,9 @@ function pickVoice(voiceDescription: string, explicit?: string): string {
 
 export async function POST(request: Request) {
   try {
+    const limited = rateLimit(request, "tts", 12);
+    if (limited) return limited;
+
     if (!getFalKey()) {
       return NextResponse.json(
         {
@@ -38,20 +41,16 @@ export async function POST(request: Request) {
     }
 
     const body = (await request.json()) as Body;
-    const text = body.text?.trim() ?? "";
+    const text = clampText(body.text, 5000, "text");
     if (!text) {
       return NextResponse.json({ error: "text is required" }, { status: 400 });
     }
-    if (text.length > 5000) {
-      return NextResponse.json(
-        { error: "text too long (max ~5000 characters for a line)" },
-        { status: 400 }
-      );
-    }
 
-    const voice = pickVoice(body.voiceDescription ?? "", body.voice);
+    const voice = pickVoice(
+      clampText(body.voiceDescription, 500, "voiceDescription"),
+      body.voice
+    );
 
-    // Preferred: dedicated Eleven v4 endpoint (model_id eleven_v4 on fal).
     const data = await falSubscribe<
       Record<string, unknown>,
       { audio: FalFile }

@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 
+import { resolveMediaUrl } from "@/lib/local-media";
 import { cn } from "@/lib/utils";
 
 type CharacterViewTileProps = {
@@ -25,10 +27,23 @@ export function CharacterViewTile({
   size = "sm",
   loading = false,
 }: CharacterViewTileProps) {
+  const [resolved, setResolved] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setResolved(null);
+    void resolveMediaUrl(src).then((url) => {
+      if (!cancelled) setResolved(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+
   function handleDownload() {
-    if (!src) return;
+    if (!resolved) return;
     const link = document.createElement("a");
-    link.href = src;
+    link.href = resolved;
     link.download = fileName;
     link.click();
   }
@@ -40,16 +55,16 @@ export function CharacterViewTile({
         sizeClass[size]
       )}
     >
-      {src ? (
+      {resolved ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={label} className="size-full object-cover" />
+        <img src={resolved} alt={label} className="size-full object-cover" />
       ) : (
         <div className="flex size-full items-center justify-center text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
-          {loading ? "…" : label}
+          {loading || src ? "…" : label}
         </div>
       )}
 
-      {src && (
+      {resolved && (
         <button
           type="button"
           aria-label={`Download ${label}`}

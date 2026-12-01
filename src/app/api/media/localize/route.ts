@@ -1,0 +1,83 @@
+import { NextResponse } from "next/server";
+
+import { rateLimit } from "@/lib/api-guard";
+
+const MAX_BYTES = 40 * 1024 * 1024;
+
+function isAllowedHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    host === "fal.media" ||
+    host.endsWith(".fal.media") ||
+    host.endsWith(".fal.ai")
+  );
+}
+
+/**
+ * Download a fal CDN result so the browser can stash it in IndexedDB.
+ * Does not forward URLs into model jobs — only allowlisted fal hosts.
+ */
+export async function POST(request: Request) {
+  try {
+    const limited = rateLimit(request, "localize", 30);
+    if (limited) return limited;
+
+    const body = (await request.json()) as { url?: string };
+    const raw = body.url?.trim() ?? "";
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
+    }
+    if (parsed.protocol !== "https:") {
+      return NextResponse.json(
+        { error: "Only https URLs are allowed" },
+        { status: 400 }
+      );
+    }
+    if (!isAllowedHost(parsed.hostname)) {
+      return NextResponse.json(
+        { error: "Host is not allowed" },
+        { status: 400 }
+      );
+    }
+
+    const res = await fetch(parsed.toString(), {
+      redirect: "error",
+      signal: AbortSignal.timeout(90_000),
+    });
+    if (!res.ok) {
+      return NextResponse.json(
+        { error: `Download failed (${res.status})` },
+        { status: 502 }
+      );
+    }
+
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength > MAX_BYTES) {
+      return NextResponse.json({ error: "File too large" }, { status: 413 });
+    }
+
+    const mime =
+      res.headers.get("content-type")?.split(";")[0]?.trim() ||
+      "application/octet-stream";
+    if (
+      !mime.startsWith("image/") &&
+      !mime.startsWith("audio/") &&
+      !mime.startsWith("video/")
+    ) {
+      return NextResponse.json(
+        { error: "Unsupported media type" },
+        { status: 415 }
+      );
+    }
+
+    return NextResponse.json({
+      dataUrl: `data:${mime};base64,${buf.toString("base64")}`,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Localize failed";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

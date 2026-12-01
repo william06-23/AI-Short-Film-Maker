@@ -22,6 +22,7 @@ import {
   generateCostumeViews,
   VOICE_PRESETS,
 } from "@/lib/characters";
+import { stashMedia } from "@/lib/local-media";
 import type { Character, CharacterCostume } from "@/lib/types";
 
 type CharacterCardProps = {
@@ -117,12 +118,15 @@ export function CharacterCard({
     }
     const reader = new FileReader();
     reader.onload = () => {
-      onChange(character.id, {
-        referenceImage:
-          typeof reader.result === "string" ? reader.result : null,
-        status: character.status === "accepted" ? "draft" : character.status,
-        phase: "designing",
-      });
+      void (async () => {
+        const raw = typeof reader.result === "string" ? reader.result : null;
+        const stored = raw ? await stashMedia(raw) : null;
+        onChange(character.id, {
+          referenceImage: stored,
+          status: character.status === "accepted" ? "draft" : character.status,
+          phase: "designing",
+        });
+      })();
     };
     reader.readAsDataURL(file);
   }

@@ -16,6 +16,9 @@ export const FLUX_IP_ADAPTER = {
   scale: 0.75,
 } as const;
 
+/** Max bytes accepted for a single client-supplied data URI upload. */
+export const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+
 let configured = false;
 
 export function getFalKey(): string | null {
@@ -58,21 +61,28 @@ export async function falSubscribe<TInput extends Record<string, unknown>, TOut>
   return result.data as TOut;
 }
 
-/** Upload a data URL or remote URL so fal endpoints can fetch it. */
-export async function uploadMediaUrl(mediaUrl: string, fileName: string): Promise<string> {
+/**
+ * Accept only client data URIs, then upload to fal storage.
+ * Never forward arbitrary remote URLs into fal (SSRF / cost abuse).
+ */
+export async function uploadMediaUrl(
+  mediaUrl: string,
+  fileName: string
+): Promise<string> {
   ensureFalConfigured();
 
-  if (mediaUrl.startsWith("https://") || mediaUrl.startsWith("http://")) {
-    return mediaUrl;
+  if (!mediaUrl.startsWith("data:")) {
+    throw new Error(
+      "Only inline data: media is accepted. Remote URLs cannot be forwarded to fal."
+    );
   }
 
-  if (!mediaUrl.startsWith("data:")) {
-    throw new Error("Unsupported media URL for upload");
+  if (mediaUrl.length > MAX_UPLOAD_BYTES * 1.4) {
+    throw new Error("Media payload too large");
   }
 
   const match = /^data:([^;]+);base64,([\s\S]+)$/.exec(mediaUrl);
   if (!match) {
-    // SVG data URIs in this app use charset=utf-8,url-encoded form
     if (mediaUrl.startsWith("data:image/svg+xml")) {
       const comma = mediaUrl.indexOf(",");
       const meta = mediaUrl.slice(5, comma);
@@ -80,16 +90,33 @@ export async function uploadMediaUrl(mediaUrl: string, fileName: string): Promis
       const svg = meta.includes("base64")
         ? Buffer.from(payload, "base64")
         : Buffer.from(decodeURIComponent(payload), "utf8");
-      const file = new File([svg], fileName.endsWith(".svg") ? fileName : `${fileName}.svg`, {
-        type: "image/svg+xml",
-      });
+      if (svg.byteLength > MAX_UPLOAD_BYTES) {
+        throw new Error("Media payload too large");
+      }
+      const file = new File(
+        [svg],
+        fileName.endsWith(".svg") ? fileName : `${fileName}.svg`,
+        { type: "image/svg+xml" }
+      );
       return fal.storage.upload(file);
     }
     throw new Error("Unsupported data URI");
   }
 
   const mime = match[1];
+  if (
+    !mime.startsWith("image/") &&
+    !mime.startsWith("audio/") &&
+    !mime.startsWith("video/")
+  ) {
+    throw new Error("Unsupported media type");
+  }
+
   const bytes = Buffer.from(match[2], "base64");
+  if (bytes.byteLength > MAX_UPLOAD_BYTES) {
+    throw new Error("Media payload too large");
+  }
+
   const ext =
     mime.includes("png")
       ? "png"
@@ -97,15 +124,17 @@ export async function uploadMediaUrl(mediaUrl: string, fileName: string): Promis
         ? "jpg"
         : mime.includes("webp")
           ? "webp"
-          : mime.includes("mp4")
-            ? "mp4"
-            : mime.includes("webm")
-              ? "webm"
-              : mime.includes("mpeg") || mime.includes("mp3")
-                ? "mp3"
-                : mime.includes("wav")
-                  ? "wav"
-                  : "bin";
+          : mime.includes("svg")
+            ? "svg"
+            : mime.includes("mp4")
+              ? "mp4"
+              : mime.includes("webm")
+                ? "webm"
+                : mime.includes("mpeg") || mime.includes("mp3")
+                  ? "mp3"
+                  : mime.includes("wav")
+                    ? "wav"
+                    : "bin";
   const file = new File([bytes], `${fileName}.${ext}`, { type: mime });
   return fal.storage.upload(file);
 }
