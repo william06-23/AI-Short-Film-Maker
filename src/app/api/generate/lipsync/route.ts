@@ -102,8 +102,19 @@ export async function POST(request: Request) {
     await dataUriToFile(audioUrl, audioPath);
 
     const script = join(process.cwd(), "scripts", "sadtalker_infer.py");
+    const python = process.env.SADTALKER_PYTHON?.trim() || "python3";
+    // Minimal env only — never inherit FAL_KEY / access password / other secrets.
+    const childEnv: Record<string, string | undefined> = {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      LANG: process.env.LANG,
+      LC_ALL: process.env.LC_ALL,
+      PYTHONPATH: process.env.PYTHONPATH,
+      VIRTUAL_ENV: process.env.VIRTUAL_ENV,
+      SADTALKER_ROOT: root,
+    };
     const { stdout } = await execFileAsync(
-      process.env.SADTALKER_PYTHON?.trim() || "python3",
+      python,
       [
         script,
         "--source_image",
@@ -114,7 +125,7 @@ export async function POST(request: Request) {
         resultDir,
       ],
       {
-        env: { ...process.env, SADTALKER_ROOT: root },
+        env: childEnv,
         maxBuffer: 20 * 1024 * 1024,
         timeout: 280_000,
       }

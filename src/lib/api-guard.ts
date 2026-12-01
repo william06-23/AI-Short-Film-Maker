@@ -6,20 +6,21 @@ type Bucket = { count: number; resetAt: number };
 
 const buckets = new Map<string, Bucket>();
 
-const WINDOW_MS = 60_000;
+const DEFAULT_WINDOW_MS = 60_000;
 
-/** Best-effort in-memory rate limit keyed by authenticated caller / BYOK fingerprint. */
+/** Best-effort in-memory rate limit. */
 export function rateLimit(
   rateKey: string,
   route: string,
-  limit: number
+  limit: number,
+  windowMs = DEFAULT_WINDOW_MS
 ): NextResponse | null {
   const bucketKey = `${route}:${rateKey}`;
   const now = Date.now();
   const existing = buckets.get(bucketKey);
 
   if (!existing || existing.resetAt <= now) {
-    buckets.set(bucketKey, { count: 1, resetAt: now + WINDOW_MS });
+    buckets.set(bucketKey, { count: 1, resetAt: now + windowMs });
     return null;
   }
 
@@ -28,12 +29,20 @@ export function rateLimit(
     return NextResponse.json(
       {
         error: "rate_limited",
-        message: "Too many generate requests. Wait a minute and try again.",
+        message: "Too many requests. Wait and try again.",
       },
       { status: 429 }
     );
   }
   return null;
+}
+
+export function clientIp(request: Request): string {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    "local"
+  );
 }
 
 export function clampText(

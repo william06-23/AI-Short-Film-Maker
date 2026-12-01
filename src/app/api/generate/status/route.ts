@@ -1,15 +1,9 @@
 import { NextResponse } from "next/server";
 
-import { getHostFalKey } from "@/lib/fal-server";
-
-/** Safe status probe — never returns secrets. */
+/** Public probe — no config flags that reveal host setup. */
 export async function GET() {
   return NextResponse.json({
-    hostFalConfigured: Boolean(getHostFalKey()),
-    accessPasswordConfigured: Boolean(
-      process.env.SHORTSTAGE_ACCESS_PASSWORD?.trim()
-    ),
-    sadtalkerConfigured: Boolean(process.env.SADTALKER_ROOT?.trim()),
+    ok: true,
     models: {
       character: "fal-ai/flux/dev (+ fal-ai/flux-general IP-Adapter)",
       video: "minimax/h3-max/reference-to-video",

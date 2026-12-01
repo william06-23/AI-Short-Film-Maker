@@ -100,7 +100,7 @@ export async function stashMedia(source: string): Promise<string> {
     const res = await fetch(source);
     blob = await res.blob();
   } else if (source.startsWith("https://") || source.startsWith("http://")) {
-    // Prefer same-origin proxy so CORS and allowlisting stay server-side.
+    // Only through the allowlisted server proxy — never fetch arbitrary remote URLs.
     const { falFetchInit } = await import("@/lib/fal-client");
     const proxied = await fetch(
       "/api/media/localize",
@@ -111,18 +111,12 @@ export async function stashMedia(source: string): Promise<string> {
       })
     );
     if (!proxied.ok) {
-      // Fall back to direct fetch when proxy rejects non-fal hosts unused in-app.
-      const direct = await fetch(source);
-      if (!direct.ok) {
-        throw new Error("Could not download media for local storage");
-      }
-      blob = await direct.blob();
-    } else {
-      const data = (await proxied.json()) as { dataUrl?: string };
-      if (!data.dataUrl) throw new Error("Localize returned no data");
-      const res = await fetch(data.dataUrl);
-      blob = await res.blob();
+      throw new Error("Could not localize media for local storage");
     }
+    const data = (await proxied.json()) as { dataUrl?: string };
+    if (!data.dataUrl) throw new Error("Localize returned no data");
+    const res = await fetch(data.dataUrl);
+    blob = await res.blob();
   } else {
     return source;
   }

@@ -5,6 +5,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { FalClient } from "@fal-ai/client";
 
+import { clientIp, rateLimit } from "@/lib/api-guard";
 import { createFal, getHostFalKey, type FalFile } from "@/lib/fal-server";
 
 export type FalAuthOk = {
@@ -21,6 +22,9 @@ export type FalAuthFail = {
 
 export const BYOK_HEADER = "x-fal-key";
 export const PASSWORD_HEADER = "x-shortstage-password";
+
+const PASSWORD_FAIL_LIMIT = 5;
+const PASSWORD_FAIL_WINDOW_MS = 60 * 60 * 1000;
 
 function looksLikeFalKey(value: string): boolean {
   return /^fal[_-][A-Za-z0-9:_-]{16,}$/.test(value);
@@ -45,6 +49,38 @@ function readByok(request: Request): string {
 
 function readPassword(request: Request): string {
   return request.headers.get(PASSWORD_HEADER)?.trim() || "";
+}
+
+function rejectBadPassword(request: Request): FalAuthFail {
+  const limited = rateLimit(
+    clientIp(request),
+    "password-fail",
+    PASSWORD_FAIL_LIMIT,
+    PASSWORD_FAIL_WINDOW_MS
+  );
+  if (limited) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error: "rate_limited",
+          message: "Too many failed password attempts. Try again in an hour.",
+        },
+        { status: 429 }
+      ),
+    };
+  }
+  return {
+    ok: false,
+    response: NextResponse.json(
+      {
+        error: "unauthorized",
+        message:
+          "Enter the access password to use the host fal key, or paste your own fal API key.",
+      },
+      { status: 401 }
+    ),
+  };
 }
 
 /**
@@ -76,17 +112,7 @@ export async function requireFalAccess(
 
   const password = readPassword(request);
   if (!passwordMatches(password)) {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        {
-          error: "unauthorized",
-          message:
-            "Enter the access password to use the host fal key, or paste your own fal API key.",
-        },
-        { status: 401 }
-      ),
-    };
+    return rejectBadPassword(request);
   }
 
   const hostKey = getHostFalKey();
@@ -126,17 +152,7 @@ export async function requireCallerGate(
     return { ok: true, rateKey: `password:${fingerprint(password)}` };
   }
 
-  return {
-    ok: false,
-    response: NextResponse.json(
-      {
-        error: "unauthorized",
-        message:
-          "Enter the access password or paste your own fal API key to continue.",
-      },
-      { status: 401 }
-    ),
-  };
+  return rejectBadPassword(request);
 }
 
 export type { FalFile };
