@@ -51,13 +51,18 @@ export async function POST(request: Request) {
       body.voice
     );
 
+    // Anime short-film default: slightly more expressive delivery for dialogue.
+    const spoken = text.includes("[")
+      ? text
+      : `[anime character, clear and expressive] ${text}`;
+
     const data = await falSubscribe<
       Record<string, unknown>,
       { audio: FalFile }
     >(auth.client, FAL_MODELS.elevenLabsV4, {
-      text,
+      text: spoken,
       voice,
-      stability: 0.5,
+      stability: 0.45,
       similarity_boost: 0.75,
       output_format: "mp3_44100_128",
       apply_text_normalization: "auto",

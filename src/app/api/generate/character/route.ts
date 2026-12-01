@@ -15,6 +15,7 @@ import {
   uploadMediaUrl,
   type FalFile,
 } from "@/lib/fal-server";
+import { withAnimeStyle } from "@/lib/style";
 
 type Body = {
   name?: string;
@@ -36,7 +37,7 @@ function viewPrompt(opts: {
   view: ViewKey;
 }): string {
   const person = opts.name.trim() || "character";
-  const look = opts.description.trim() || "a cinematic character";
+  const look = opts.description.trim() || "an anime character";
   const angle =
     opts.view === "front"
       ? "front view, facing camera"
@@ -45,21 +46,25 @@ function viewPrompt(opts: {
         : "back view, facing away from camera";
 
   if (opts.mode === "costume") {
-    const costume = opts.costumeDescription.trim() || "distinct costume";
-    return [
-      `Full-body character reference sheet tile, ${angle}, of ${person}.`,
-      `Same person identity and body as the reference: ${look}.`,
-      `Wearing this costume: ${costume}.`,
-      "Clean neutral studio backdrop, even lighting, production design turnaround, high detail, no text, no watermark, no collage.",
-    ].join(" ");
+    const costume = opts.costumeDescription.trim() || "distinct anime costume";
+    return withAnimeStyle(
+      [
+        `Full-body anime character reference sheet tile, ${angle}, of ${person}.`,
+        `Same anime character identity and body as the reference: ${look}.`,
+        `Wearing this costume: ${costume}.`,
+        "Clean neutral studio backdrop, even lighting, anime production turnaround, high detail, no text, no watermark, no collage.",
+      ].join(" ")
+    );
   }
 
-  return [
-    `Full-body character reference sheet tile, ${angle}, of ${person}.`,
-    `Look / face / body: ${look}.`,
-    "Wearing plain medium-gray clothes only (simple gray shirt and pants), no logos.",
-    "Clean neutral studio backdrop, even lighting, production design turnaround, high detail, no text, no watermark, no collage.",
-  ].join(" ");
+  return withAnimeStyle(
+    [
+      `Full-body anime character reference sheet tile, ${angle}, of ${person}.`,
+      `Look / face / body: ${look}.`,
+      "Wearing plain medium-gray clothes only (simple gray shirt and pants), no logos.",
+      "Clean neutral studio backdrop, even lighting, anime production turnaround, high detail, no text, no watermark, no collage.",
+    ].join(" ")
+  );
 }
 
 export async function POST(request: Request) {

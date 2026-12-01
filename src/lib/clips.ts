@@ -1,6 +1,7 @@
 import type { Character, Scene, SceneClip } from "@/lib/types";
 import { falFetchInit } from "@/lib/fal-client";
 import { mediaToDataUri, stashMedia } from "@/lib/local-media";
+import { withAnimeStyle } from "@/lib/style";
 import { isTestModeEnabled, generationDelay } from "@/lib/test-mode";
 
 export const CLIP_DURATION_SEC = 5;
@@ -27,12 +28,14 @@ export function createClip(
     id: `${scene.id}-clip-${Date.now()}-${order + 1}`,
     sceneId: scene.id,
     order,
-    prompt: [
-      `Scene: ${scene.title.trim() || "Untitled scene"}`,
-      castLine,
-      `Clip (~${CLIP_DURATION_SEC}s): ${part}`,
-      "Do not include spoken dialogue yet — lines are added in the audio step.",
-    ].join("\n"),
+    prompt: withAnimeStyle(
+      [
+        `Scene: ${scene.title.trim() || "Untitled scene"}`,
+        castLine,
+        `Clip (~${CLIP_DURATION_SEC}s): ${part}`,
+        "Anime short-film shot. Do not include spoken dialogue yet — lines are added in the audio step.",
+      ].join("\n")
+    ),
     durationSec: CLIP_DURATION_SEC,
     trimStartSec: 0,
     trimEndSec: CLIP_DURATION_SEC,
@@ -133,12 +136,14 @@ export function buildStoryboardForScene(
   const parts = splitSceneParts(scene.description, scene.title);
 
   return parts.map((part, index) => {
-    const prompt = [
-      `Scene: ${scene.title.trim() || "Untitled scene"}`,
-      castLine,
-      `Clip ${index + 1}/${parts.length} (~${CLIP_DURATION_SEC}s): ${part}`,
-      "Do not include spoken dialogue yet — lines are added in the audio step.",
-    ].join("\n");
+    const prompt = withAnimeStyle(
+      [
+        `Scene: ${scene.title.trim() || "Untitled scene"}`,
+        castLine,
+        `Clip ${index + 1}/${parts.length} (~${CLIP_DURATION_SEC}s): ${part}`,
+        "Anime short-film shot. Do not include spoken dialogue yet — lines are added in the audio step.",
+      ].join("\n")
+    );
 
     return {
       id: `${scene.id}-clip-${index + 1}`,

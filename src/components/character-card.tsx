@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { CharacterViewTile } from "@/components/character-view-tile";
+import { useImageLightbox } from "@/components/image-lightbox";
 import { VersionPager } from "@/components/version-pager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +48,7 @@ export function CharacterCard({
   onChange,
   onRemove,
 }: CharacterCardProps) {
+  const { openImage } = useImageLightbox();
   const fileRef = useRef<HTMLInputElement>(null);
   const [attempt, setAttempt] = useState(1);
   const [costumeAttempt, setCostumeAttempt] = useState(1);
@@ -446,7 +448,7 @@ export function CharacterCard({
           </span>
           <Textarea
             value={activeCostume.description}
-            placeholder="Red raincoat, scuffed boots, yellow scarf"
+            placeholder="School blazer, red scarf, scuffed boots"
             className="min-h-16 py-1.5 text-sm"
             rows={3}
             onChange={(event) =>
@@ -660,7 +662,7 @@ export function CharacterCard({
             </span>
             <Textarea
               value={character.description}
-              placeholder="Early 30s, short black hair, quiet posture."
+              placeholder="Anime teen, silver bangs, sharp eyes, quiet posture."
               className="min-h-16 py-1.5 text-sm"
               rows={3}
               onChange={(event) =>
@@ -672,8 +674,8 @@ export function CharacterCard({
               }
             />
             <p className="text-[11px] text-muted-foreground">
-              Skip clothes here — every base generate uses plain medium-gray
-              clothes. Costumes come after you accept the base.
+              Defaults to anime style. Skip clothes here — base generate uses
+              plain medium-gray clothes. Costumes come after you accept the base.
             </p>
           </label>
 
@@ -681,25 +683,37 @@ export function CharacterCard({
             <span className="text-xs font-medium text-muted-foreground">
               Reference
             </span>
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/40 text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted/70"
-            >
-              {character.referenceImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
+            {character.referenceImage ? (
+              <button
+                type="button"
+                title="Click to enlarge"
+                onClick={() =>
+                  openImage(
+                    character.referenceImage!,
+                    `${character.name || "Character"} reference`
+                  )
+                }
+                className="relative flex aspect-square w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/40"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={character.referenceImage}
                   alt={`${character.name || "Character"} reference`}
                   className="size-full object-cover"
                 />
-              ) : (
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/40 text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted/70"
+              >
                 <span className="flex flex-col items-center gap-1 px-1 text-center text-[10px] leading-tight">
                   <ImagePlus className="size-4" />
                   Optional
                 </span>
-              )}
-            </button>
+              </button>
+            )}
             <input
               ref={fileRef}
               type="file"
@@ -710,18 +724,28 @@ export function CharacterCard({
                 event.target.value = "";
               }}
             />
-            {character.referenceImage && (
-              <button
-                type="button"
-                className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
-                onClick={() =>
-                  onChange(character.id, { referenceImage: null })
-                }
-              >
-                <X className="size-3" />
-                Clear
-              </button>
-            )}
+            {character.referenceImage ? (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <ImagePlus className="size-3" />
+                  Replace
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+                  onClick={() =>
+                    onChange(character.id, { referenceImage: null })
+                  }
+                >
+                  <X className="size-3" />
+                  Clear
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
 

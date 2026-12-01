@@ -14,6 +14,7 @@ import {
   uploadMediaUrl,
   type FalFile,
 } from "@/lib/fal-server";
+import { withAnimeStyle } from "@/lib/style";
 
 type Body = {
   prompt?: string;
@@ -69,12 +70,14 @@ export async function POST(request: Request) {
         ? reference_image_urls.map((_, i) => `Image ${i + 1}`).join(", ")
         : "";
 
-    const fullPrompt = [
-      prompt,
-      refLines
-        ? `Keep cast identity consistent with ${refLines}. Silent acting only — no dialogue, no subtitles, no on-screen text.`
-        : "Silent acting only — no dialogue, no subtitles, no on-screen text.",
-    ].join("\n");
+    const fullPrompt = withAnimeStyle(
+      [
+        prompt,
+        refLines
+          ? `Keep anime cast identity consistent with ${refLines}. Silent acting only — no dialogue, no subtitles, no on-screen text.`
+          : "Silent anime acting only — no dialogue, no subtitles, no on-screen text.",
+      ].join("\n")
+    );
 
     const data = await falSubscribe<
       Record<string, unknown>,

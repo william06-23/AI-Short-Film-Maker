@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Download } from "lucide-react";
 
+import { useImageLightbox } from "@/components/image-lightbox";
 import { resolveMediaUrl } from "@/lib/local-media";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +28,7 @@ export function CharacterViewTile({
   size = "sm",
   loading = false,
 }: CharacterViewTileProps) {
+  const { openImage } = useImageLightbox();
   const [resolved, setResolved] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,7 +42,8 @@ export function CharacterViewTile({
     };
   }, [src]);
 
-  function handleDownload() {
+  function handleDownload(event: MouseEvent) {
+    event.stopPropagation();
     if (!resolved) return;
     const link = document.createElement("a");
     link.href = resolved;
@@ -52,8 +55,21 @@ export function CharacterViewTile({
     <div
       className={cn(
         "group relative shrink-0 overflow-hidden rounded-md border border-border/70 bg-muted/30",
-        sizeClass[size]
+        sizeClass[size],
+        resolved && "cursor-zoom-in"
       )}
+      role={resolved ? "button" : undefined}
+      tabIndex={resolved ? 0 : undefined}
+      title={resolved ? "Click to enlarge" : undefined}
+      onClick={() => {
+        if (src && resolved) openImage(src, label);
+      }}
+      onKeyDown={(event) => {
+        if ((event.key === "Enter" || event.key === " ") && src && resolved) {
+          event.preventDefault();
+          openImage(src, label);
+        }
+      }}
     >
       {resolved ? (
         // eslint-disable-next-line @next/next/no-img-element
