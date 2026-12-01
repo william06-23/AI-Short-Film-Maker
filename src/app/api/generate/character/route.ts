@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 
 import { requireFalAccess } from "@/lib/api-auth";
 import {
-  assertBodySize,
   assertDataUriOrEmpty,
   clampText,
   MAX_MEDIA_JSON_BODY_BYTES,
   rateLimit,
+  readJsonBody,
 } from "@/lib/api-guard";
 import {
   FAL_MODELS,
@@ -69,17 +69,17 @@ function viewPrompt(opts: {
 
 export async function POST(request: Request) {
   try {
-    const tooBig = assertBodySize(request, MAX_MEDIA_JSON_BODY_BYTES);
-    if (tooBig) return tooBig;
-
-    const auth = await requireFalAccess(request);
+    // Character starts up to 3 fal jobs (front, then side+back).
+    const auth = await requireFalAccess(request, 3);
     if (!auth.ok) return auth.response;
     const { client, rateKey, source: authSource } = auth;
 
-    const limited = rateLimit(rateKey, "character", 4);
+    const limited = rateLimit(rateKey, "character", 4, undefined, undefined, 3);
     if (limited) return limited;
 
-    const body = (await request.json()) as Body;
+    const parsed = await readJsonBody<Body>(request, MAX_MEDIA_JSON_BODY_BYTES);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.body;
     const name = clampText(body.name, 120, "name");
     const description = clampText(body.description, 4000, "description");
     const mode = body.mode === "costume" ? "costume" : "base";

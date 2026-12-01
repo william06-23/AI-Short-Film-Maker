@@ -31,6 +31,9 @@ const HOST_SPEND_IP_LIMIT = 20;
 const HOST_SPEND_GLOBAL_LIMIT = 60;
 const HOST_SPEND_WINDOW_MS = 60 * 60 * 1000;
 
+const BYOK_CACHE_TTL_MS = 10 * 60 * 1000;
+const byokCache = new Map<string, { ok: boolean; expiresAt: number }>();
+
 function looksLikeFalKey(value: string): boolean {
   return /^fal[_-][A-Za-z0-9:_-]{16,}$/.test(value);
 }
@@ -80,14 +83,84 @@ function rejectBadPassword(request: Request): FalAuthFail {
   };
 }
 
-function enforceHostSpendQuota(request: Request): NextResponse | null {
+/**
+ * Confirm a visitor fal key with fal.ai (format check alone is not enough).
+ * Results are cached briefly by key fingerprint — never log the key.
+ */
+async function verifyByokKey(key: string): Promise<boolean> {
+  const fp = fingerprint(key);
+  const cached = byokCache.get(fp);
+  const now = Date.now();
+  if (cached && cached.expiresAt > now) return cached.ok;
+
+  let ok = false;
+  try {
+    const res = await fetch("https://api.fal.ai/v1/models?limit=1", {
+      method: "GET",
+      headers: {
+        Authorization: `Key ${key}`,
+        Accept: "application/json",
+      },
+      redirect: "error",
+      signal: AbortSignal.timeout(12_000),
+    });
+    ok = res.ok;
+  } catch {
+    ok = false;
+  }
+
+  byokCache.set(fp, { ok, expiresAt: now + BYOK_CACHE_TTL_MS });
+  return ok;
+}
+
+async function acceptByok(
+  byok: string
+): Promise<FalAuthOk | FalAuthFail> {
+  if (!looksLikeFalKey(byok)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "invalid_byok", message: "That fal key does not look valid." },
+        { status: 400 }
+      ),
+    };
+  }
+
+  const valid = await verifyByokKey(byok);
+  if (!valid) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error: "invalid_byok",
+          message: "That fal API key was rejected by fal.ai.",
+        },
+        { status: 401 }
+      ),
+    };
+  }
+
+  return {
+    ok: true,
+    client: createFal(byok),
+    rateKey: `byok:${fingerprint(byok)}`,
+    source: "byok",
+  };
+}
+
+/** Charge host fal spend; `units` should match fal jobs started (e.g. 3 views). */
+export function enforceHostSpendQuota(
+  request: Request,
+  units = 1
+): NextResponse | null {
   const ip = clientIp(request);
   const perIp = rateLimit(
     ip,
     "host-fal-spend-ip",
     HOST_SPEND_IP_LIMIT,
     HOST_SPEND_WINDOW_MS,
-    "Host fal quota for this network is used up for the hour. Use your own fal key, or wait."
+    "Host fal quota for this network is used up for the hour. Use your own fal key, or wait.",
+    units
   );
   if (perIp) return perIp;
 
@@ -96,35 +169,23 @@ function enforceHostSpendQuota(request: Request): NextResponse | null {
     "host-fal-spend-global",
     HOST_SPEND_GLOBAL_LIMIT,
     HOST_SPEND_WINDOW_MS,
-    "Shared host fal quota is used up for the hour. Paste your own fal key to keep generating."
+    "Shared host fal quota is used up for the hour. Paste your own fal key to keep generating.",
+    units
   );
 }
 
 /**
  * Paid fal work requires either:
  * - the access password (uses host FAL_KEY, quota-capped), or
- * - the visitor's own fal key via x-fal-key (BYOK; never logged).
+ * - a fal-verified visitor key via x-fal-key (BYOK; never logged).
  */
 export async function requireFalAccess(
-  request: Request
+  request: Request,
+  hostSpendUnits = 1
 ): Promise<FalAuthOk | FalAuthFail> {
   const byok = readByok(request);
   if (byok) {
-    if (!looksLikeFalKey(byok)) {
-      return {
-        ok: false,
-        response: NextResponse.json(
-          { error: "invalid_byok", message: "That fal key does not look valid." },
-          { status: 400 }
-        ),
-      };
-    }
-    return {
-      ok: true,
-      client: createFal(byok),
-      rateKey: `byok:${fingerprint(byok)}`,
-      source: "byok",
-    };
+    return acceptByok(byok);
   }
 
   const password = readPassword(request);
@@ -147,7 +208,7 @@ export async function requireFalAccess(
     };
   }
 
-  const spendGate = enforceHostSpendQuota(request);
+  const spendGate = enforceHostSpendQuota(request, hostSpendUnits);
   if (spendGate) {
     return { ok: false, response: spendGate };
   }
@@ -161,15 +222,20 @@ export async function requireFalAccess(
   };
 }
 
-/** Lipsync / localize still need password or BYOK so they are not open. */
+/**
+ * Lipsync / localize need a real gate: verified BYOK or access password.
+ * Format-only fal keys are rejected so forged keys cannot burn CPU/bandwidth.
+ */
 export async function requireCallerGate(
   request: Request
 ): Promise<{ ok: true; rateKey: string; source: "host" | "byok" } | FalAuthFail> {
   const byok = readByok(request);
-  if (byok && looksLikeFalKey(byok)) {
+  if (byok) {
+    const accepted = await acceptByok(byok);
+    if (!accepted.ok) return accepted;
     return {
       ok: true,
-      rateKey: `byok:${fingerprint(byok)}`,
+      rateKey: accepted.rateKey,
       source: "byok",
     };
   }

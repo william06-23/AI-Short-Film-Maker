@@ -8,10 +8,10 @@ import { NextResponse } from "next/server";
 
 import { requireCallerGate } from "@/lib/api-auth";
 import {
-  assertBodySize,
   assertDataUriOrEmpty,
   MAX_MEDIA_JSON_BODY_BYTES,
   rateLimit,
+  readJsonBody,
 } from "@/lib/api-guard";
 
 const execFileAsync = promisify(execFile);
@@ -53,16 +53,27 @@ async function readVideoUnderDir(
 
 export async function POST(request: Request) {
   try {
-    const tooBig = assertBodySize(request, MAX_MEDIA_JSON_BODY_BYTES);
-    if (tooBig) return tooBig;
-
     const gate = await requireCallerGate(request);
     if (!gate.ok) return gate.response;
 
-    const limited = rateLimit(gate.rateKey, "lipsync", 4);
+    // SadTalker can run ~280s — keep per-caller and global caps tight.
+    const limited = rateLimit(gate.rateKey, "lipsync", 2);
     if (limited) return limited;
+    const globalLimited = rateLimit(
+      "all",
+      "lipsync-global",
+      4,
+      60_000,
+      "Lipsync is busy. Wait a minute and try again."
+    );
+    if (globalLimited) return globalLimited;
 
-    const body = (await request.json()) as Body;
+    const json = await readJsonBody<Body>(
+      request,
+      MAX_MEDIA_JSON_BODY_BYTES
+    );
+    if (!json.ok) return json.response;
+    const body = json.body;
     const sourceImageUrl = assertDataUriOrEmpty(
       body.sourceImageUrl,
       "sourceImageUrl"

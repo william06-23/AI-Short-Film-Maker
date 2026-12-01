@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 
 import { requireFalAccess } from "@/lib/api-auth";
 import {
-  assertBodySize,
   clampText,
   MAX_JSON_BODY_BYTES,
   rateLimit,
+  readJsonBody,
 } from "@/lib/api-guard";
 import {
   FAL_MODELS,
@@ -31,16 +31,15 @@ function pickVoice(voiceDescription: string, explicit?: string): string {
 
 export async function POST(request: Request) {
   try {
-    const tooBig = assertBodySize(request, MAX_JSON_BODY_BYTES);
-    if (tooBig) return tooBig;
-
-    const auth = await requireFalAccess(request);
+    const auth = await requireFalAccess(request, 1);
     if (!auth.ok) return auth.response;
 
     const limited = rateLimit(auth.rateKey, "tts", 8);
     if (limited) return limited;
 
-    const body = (await request.json()) as Body;
+    const parsed = await readJsonBody<Body>(request, MAX_JSON_BODY_BYTES);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.body;
     const text = clampText(body.text, 5000, "text");
     if (!text) {
       return NextResponse.json({ error: "text is required" }, { status: 400 });

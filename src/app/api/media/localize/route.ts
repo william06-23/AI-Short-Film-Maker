@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 
 import { requireCallerGate } from "@/lib/api-auth";
-import { assertBodySize, MAX_JSON_BODY_BYTES, rateLimit } from "@/lib/api-guard";
+import {
+  MAX_JSON_BODY_BYTES,
+  rateLimit,
+  readJsonBody,
+} from "@/lib/api-guard";
 
 const MAX_BYTES = 40 * 1024 * 1024;
 
@@ -20,37 +24,39 @@ function isAllowedHost(hostname: string): boolean {
  */
 export async function POST(request: Request) {
   try {
-    const tooBig = assertBodySize(request, MAX_JSON_BODY_BYTES);
-    if (tooBig) return tooBig;
-
     const gate = await requireCallerGate(request);
     if (!gate.ok) return gate.response;
 
     const limited = rateLimit(gate.rateKey, "localize", 20);
     if (limited) return limited;
 
-    const body = (await request.json()) as { url?: string };
+    const json = await readJsonBody<{ url?: string }>(
+      request,
+      MAX_JSON_BODY_BYTES
+    );
+    if (!json.ok) return json.response;
+    const body = json.body;
     const raw = body.url?.trim() ?? "";
-    let parsed: URL;
+    let target: URL;
     try {
-      parsed = new URL(raw);
+      target = new URL(raw);
     } catch {
       return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
     }
-    if (parsed.protocol !== "https:") {
+    if (target.protocol !== "https:") {
       return NextResponse.json(
         { error: "Only https URLs are allowed" },
         { status: 400 }
       );
     }
-    if (!isAllowedHost(parsed.hostname)) {
+    if (!isAllowedHost(target.hostname)) {
       return NextResponse.json(
         { error: "Host is not allowed" },
         { status: 400 }
       );
     }
 
-    const res = await fetch(parsed.toString(), {
+    const res = await fetch(target.toString(), {
       redirect: "error",
       signal: AbortSignal.timeout(90_000),
     });
