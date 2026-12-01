@@ -26,8 +26,10 @@ Live app (when published via Cursor): see your Cursor app settings. Local defaul
 
 - Fixed left taskbar for all pipeline steps
 - Character base → costume flow with optional reference upload
+- Compact cast grid (~3 cards visible) with small base/costume strips and a Cast header
 - Compact scene rows with character + costume pickers
-- Scene storyboard → clip prompts → timeline crop/reorder/play
+- Scene storyboard → compact clip cards (add/delete) with scene length in seconds
+- NLE-style timeline (horizontal scroll, crop handles, side preview on play/click)
 - Script-style audio step with batch generate + per-line review
 - Export playback + download
 - Test mode for instant fake generation

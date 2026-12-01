@@ -91,6 +91,8 @@ Do **not** invent a second app shell. Extend `FilmStudio` state and the matching
 
 - Storyboard built in `buildStoryboardForScene` — prompts include cast/costume context and a note that dialogue comes later.
 - Timeline only includes generated/accepted (non-cut) clips for the **focused scene**, in `order`.
+- Timeline is NLE-style: fixed px/sec width, horizontal scroll, crop handles on full source blocks, side preview opens on Play or clip click.
+- Clips can be added/deleted; scene length (`sceneLengthSec`) shows on the scene list and header.
 - Keep original media on the clip; later lipsync writes separate URLs on dialogue lines.
 
 ### Audio (`FilmScript`)

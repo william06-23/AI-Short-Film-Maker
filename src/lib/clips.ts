@@ -1,7 +1,44 @@
 import type { Character, Scene, SceneClip } from "@/lib/types";
 import { generationDelay } from "@/lib/test-mode";
 
-const CLIP_DURATION_SEC = 5;
+export const CLIP_DURATION_SEC = 5;
+
+export function createClip(
+  scene: Scene,
+  characters: Character[],
+  order: number,
+  promptText?: string
+): SceneClip {
+  const cast = characters.filter((character) =>
+    scene.cast.some((entry) => entry.characterId === character.id)
+  );
+  const castNames = cast.map((character) => character.name).filter(Boolean);
+  const castLine =
+    castNames.length > 0
+      ? `Cast in frame: ${castNames.join(", ")}.`
+      : "No cast tagged — generate from the scene description alone.";
+  const part =
+    promptText?.trim() ||
+    `New clip for ${scene.title.trim() || "this scene"}.`;
+
+  return {
+    id: `${scene.id}-clip-${Date.now()}-${order + 1}`,
+    sceneId: scene.id,
+    order,
+    prompt: [
+      `Scene: ${scene.title.trim() || "Untitled scene"}`,
+      castLine,
+      `Clip (~${CLIP_DURATION_SEC}s): ${part}`,
+      "Do not include spoken dialogue yet — lines are added in the audio step.",
+    ].join("\n"),
+    durationSec: CLIP_DURATION_SEC,
+    trimStartSec: 0,
+    trimEndSec: CLIP_DURATION_SEC,
+    status: "suggested",
+    mediaUrl: null,
+    characterIds: scene.cast.map((entry) => entry.characterId),
+  };
+}
 
 function escapeXml(value: string): string {
   return value
@@ -157,6 +194,20 @@ export async function generateClipMedia(
 
 export function keptDurationSec(clip: SceneClip): number {
   return Math.max(0.1, clip.trimEndSec - clip.trimStartSec);
+}
+
+export function sceneLengthSec(clips: SceneClip[]): number {
+  return clips
+    .filter((clip) => clip.status !== "cut")
+    .reduce((sum, clip) => {
+      if (
+        clip.mediaUrl &&
+        (clip.status === "generated" || clip.status === "accepted")
+      ) {
+        return sum + keptDurationSec(clip);
+      }
+      return sum + clip.durationSec;
+    }, 0);
 }
 
 export function timelineClipsForScene(

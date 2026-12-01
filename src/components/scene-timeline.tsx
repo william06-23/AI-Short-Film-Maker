@@ -6,20 +6,35 @@ import { Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { keptDurationSec } from "@/lib/clips";
 import type { SceneClip } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+/** Pixels per second of source media — keeps clips short like an NLE. */
+const PPS = 36;
+const TRACK_HEIGHT = 56;
 
 type SceneTimelineProps = {
   clips: SceneClip[];
+  focusedClipId: string | null;
+  playing: boolean;
+  elapsedSec: number;
+  onPlayingChange: (playing: boolean) => void;
+  onElapsedChange: (elapsedSec: number) => void;
+  onFocusClip: (clipId: string) => void;
   onReorder: (fromId: string, toId: string) => void;
   onTrim: (id: string, trimStartSec: number, trimEndSec: number) => void;
 };
 
 export function SceneTimeline({
   clips,
+  focusedClipId,
+  playing,
+  elapsedSec,
+  onPlayingChange,
+  onElapsedChange,
+  onFocusClip,
   onReorder,
   onTrim,
 }: SceneTimelineProps) {
-  const [playing, setPlaying] = useState(false);
-  const [elapsedSec, setElapsedSec] = useState(0);
   const [dragEdge, setDragEdge] = useState<{
     clipId: string;
     edge: "start" | "end";
@@ -30,70 +45,63 @@ export function SceneTimeline({
     () =>
       clips.map((clip) => ({
         clip,
-        duration: keptDurationSec(clip),
+        kept: keptDurationSec(clip),
+        fullWidth: Math.max(clip.durationSec * PPS, 48),
       })),
     [clips]
   );
 
-  const totalSec = segments.reduce((sum, segment) => sum + segment.duration, 0);
-  const clipKey = clips
-    .map(
-      (clip) =>
-        `${clip.id}:${clip.order}:${clip.trimStartSec}:${clip.trimEndSec}`
-    )
-    .join("|");
+  const totalKeptSec = segments.reduce((sum, segment) => sum + segment.kept, 0);
+  const totalTrackWidth = segments.reduce(
+    (sum, segment) => sum + segment.fullWidth + 4,
+    0
+  );
 
   useEffect(() => {
-    setPlaying(false);
-    setElapsedSec(0);
-  }, [clipKey]);
-
-  useEffect(() => {
-    if (!playing || totalSec <= 0) return;
-
+    if (!playing || totalKeptSec <= 0) return;
     let frame = 0;
     let last = performance.now();
-
+    let current = elapsedSec;
     const tick = (now: number) => {
       const delta = (now - last) / 1000;
       last = now;
-      setElapsedSec((current) => {
-        const next = current + delta;
-        if (next >= totalSec) {
-          setPlaying(false);
-          return totalSec;
-        }
-        return next;
-      });
+      current += delta;
+      if (current >= totalKeptSec) {
+        onElapsedChange(totalKeptSec);
+        onPlayingChange(false);
+        return;
+      }
+      onElapsedChange(current);
       frame = requestAnimationFrame(tick);
     };
-
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, totalSec]);
+    // Capture start offset once when playback begins.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, totalKeptSec]);
 
   useEffect(() => {
     if (!dragEdge) return;
-    const activeDrag = dragEdge;
+    const active = dragEdge;
 
     function onMove(event: PointerEvent) {
-      const clip = clips.find((item) => item.id === activeDrag.clipId);
+      const clip = clips.find((item) => item.id === active.clipId);
       const track = trackRef.current;
       if (!clip || !track) return;
-
       const clipEl = track.querySelector(
         `[data-clip-id="${clip.id}"]`
       ) as HTMLElement | null;
       if (!clipEl) return;
 
       const rect = clipEl.getBoundingClientRect();
+      // Map against the FULL source-width block, not the kept slice.
       const ratio = Math.min(
         1,
         Math.max(0, (event.clientX - rect.left) / Math.max(rect.width, 1))
       );
       const absolute = ratio * clip.durationSec;
 
-      if (activeDrag.edge === "start") {
+      if (active.edge === "start") {
         onTrim(
           clip.id,
           Math.min(absolute, clip.trimEndSec - 0.1),
@@ -118,25 +126,18 @@ export function SceneTimeline({
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
-  }, [dragEdge, clips, onTrim, segments, totalSec]);
+  }, [dragEdge, clips, onTrim]);
 
-  let cursor = 0;
+  let playCursor = 0;
   let activeIndex = -1;
-  let activeLocal = 0;
   for (let i = 0; i < segments.length; i += 1) {
-    const end = cursor + segments[i].duration;
+    const end = playCursor + segments[i].kept;
     if (elapsedSec <= end || i === segments.length - 1) {
       activeIndex = i;
-      activeLocal = Math.min(
-        segments[i].duration,
-        Math.max(0, elapsedSec - cursor)
-      );
       break;
     }
-    cursor = end;
+    playCursor = end;
   }
-
-  const active = activeIndex >= 0 ? segments[activeIndex] : null;
 
   function shiftOrder(clipId: string, direction: -1 | 1) {
     const sorted = [...clips].sort((a, b) => a.order - b.order);
@@ -147,7 +148,7 @@ export function SceneTimeline({
   }
 
   return (
-    <div className="border-t border-border/80 bg-background/95 px-3 py-3 backdrop-blur">
+    <div className="border-t border-border/80 bg-background/95 px-3 py-2.5 backdrop-blur">
       <div className="mb-2 flex items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
@@ -155,8 +156,8 @@ export function SceneTimeline({
           </p>
           <p className="text-xs text-muted-foreground">
             {clips.length === 0
-              ? "Generate clips to fill this scene’s timeline in order."
-              : `${clips.length} clip${clips.length === 1 ? "" : "s"} · drag edges to crop · click ◀ ▶ to change order · ${totalSec.toFixed(1)}s kept`}
+              ? "Generate clips to fill the timeline."
+              : `${clips.length} clips · ${totalKeptSec.toFixed(1)}s kept · drag handles to crop · ◀ ▶ reorder`}
           </p>
         </div>
         <Button
@@ -166,11 +167,11 @@ export function SceneTimeline({
           disabled={clips.length === 0}
           onClick={() => {
             if (playing) {
-              setPlaying(false);
+              onPlayingChange(false);
               return;
             }
-            if (elapsedSec >= totalSec) setElapsedSec(0);
-            setPlaying(true);
+            if (elapsedSec >= totalKeptSec) onElapsedChange(0);
+            onPlayingChange(true);
           }}
         >
           {playing ? <Pause /> : <Play />}
@@ -178,125 +179,139 @@ export function SceneTimeline({
         </Button>
       </div>
 
-      <div className="mb-3 overflow-hidden rounded-lg border border-border/70 bg-muted/20">
-        {active?.clip.mediaUrl ? (
-          <div className="relative">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={active.clip.mediaUrl}
-              alt={`Playing clip ${active.clip.order + 1}`}
-              className="aspect-video max-h-48 w-full object-cover"
-            />
-            <div className="absolute bottom-2 left-2 rounded-md bg-background/85 px-2 py-1 text-[11px]">
-              Clip {active.clip.order + 1} · {activeLocal.toFixed(1)}s /{" "}
-              {active.duration.toFixed(1)}s
-            </div>
-          </div>
-        ) : (
-          <div className="flex h-28 items-center justify-center text-xs text-muted-foreground">
-            No generated clips in this scene yet
-          </div>
-        )}
-      </div>
-
-      <div
-        ref={trackRef}
-        className="flex h-14 overflow-hidden rounded-lg border border-border/70 bg-muted/30"
-      >
-        {segments.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center text-[11px] text-muted-foreground">
-            Timeline empty
-          </div>
-        ) : (
-          segments.map((segment, index) => {
-            const width = `${(segment.duration / totalSec) * 100}%`;
-            const isActive = index === activeIndex;
-            const startPct =
-              (segment.clip.trimStartSec / segment.clip.durationSec) * 100;
-            const endPct =
-              (segment.clip.trimEndSec / segment.clip.durationSec) * 100;
-
-            return (
-              <div
-                key={segment.clip.id}
-                data-clip-id={segment.clip.id}
-                style={{ width }}
-                className={`relative border-r border-background/70 last:border-r-0 ${
-                  isActive ? "bg-primary/20" : "bg-secondary/70"
-                }`}
-              >
-                {segment.clip.mediaUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={segment.clip.mediaUrl}
-                    alt=""
-                    className="size-full object-cover opacity-75"
-                  />
-                ) : null}
-
-                <div
-                  className="pointer-events-none absolute inset-y-0 bg-background/35"
-                  style={{ left: 0, width: `${startPct}%` }}
-                />
-                <div
-                  className="pointer-events-none absolute inset-y-0 bg-background/35"
-                  style={{
-                    left: `${endPct}%`,
-                    width: `${100 - endPct}%`,
-                  }}
-                />
-
-                <button
-                  type="button"
-                  aria-label={`Crop start of clip ${segment.clip.order + 1}`}
-                  className="absolute inset-y-0 left-0 z-10 w-2 cursor-ew-resize bg-primary/80"
-                  style={{ left: `calc(${startPct}% - 4px)` }}
-                  onPointerDown={(event) => {
-                    event.preventDefault();
-                    setDragEdge({ clipId: segment.clip.id, edge: "start" });
-                  }}
-                />
-                <button
-                  type="button"
-                  aria-label={`Crop end of clip ${segment.clip.order + 1}`}
-                  className="absolute inset-y-0 z-10 w-2 cursor-ew-resize bg-primary/80"
-                  style={{ left: `calc(${endPct}% - 4px)` }}
-                  onPointerDown={(event) => {
-                    event.preventDefault();
-                    setDragEdge({ clipId: segment.clip.id, edge: "end" });
-                  }}
-                />
-
-                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-background/75 px-0.5 text-[10px] tabular-nums">
-                  <button
-                    type="button"
-                    className="px-1 hover:text-primary"
-                    aria-label="Move earlier"
-                    onClick={() => shiftOrder(segment.clip.id, -1)}
-                  >
-                    ◀
-                  </button>
-                  <span>{segment.clip.order + 1}</span>
-                  <button
-                    type="button"
-                    className="px-1 hover:text-primary"
-                    aria-label="Move later"
-                    onClick={() => shiftOrder(segment.clip.id, 1)}
-                  >
-                    ▶
-                  </button>
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
-
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+      <div className="overflow-x-auto rounded-lg border border-border/70 bg-muted/25">
         <div
-          className="h-full rounded-full bg-primary transition-[width] duration-100"
+          ref={trackRef}
+          className="relative flex items-stretch gap-1 p-1.5"
           style={{
-            width: totalSec > 0 ? `${(elapsedSec / totalSec) * 100}%` : "0%",
+            width: Math.max(totalTrackWidth, 320),
+            minHeight: TRACK_HEIGHT,
+          }}
+        >
+          {segments.length === 0 ? (
+            <div className="flex h-14 flex-1 items-center justify-center text-[11px] text-muted-foreground">
+              Timeline empty
+            </div>
+          ) : (
+            segments.map((segment, index) => {
+              const startPct =
+                (segment.clip.trimStartSec / segment.clip.durationSec) * 100;
+              const endPct =
+                (segment.clip.trimEndSec / segment.clip.durationSec) * 100;
+              const isActive =
+                index === activeIndex || focusedClipId === segment.clip.id;
+
+              return (
+                <div
+                  key={segment.clip.id}
+                  data-clip-id={segment.clip.id}
+                  style={{ width: segment.fullWidth, height: TRACK_HEIGHT }}
+                  className={cn(
+                    "relative shrink-0 overflow-hidden rounded-md border bg-secondary/80",
+                    isActive ? "border-primary ring-1 ring-primary/40" : "border-border/60"
+                  )}
+                  onClick={() => onFocusClip(segment.clip.id)}
+                >
+                  {segment.clip.mediaUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={segment.clip.mediaUrl}
+                      alt=""
+                      className="size-full object-cover opacity-80"
+                      draggable={false}
+                    />
+                  ) : null}
+
+                  {/* Trimmed-out regions */}
+                  <div
+                    className="pointer-events-none absolute inset-y-0 left-0 bg-background/55"
+                    style={{ width: `${startPct}%` }}
+                  />
+                  <div
+                    className="pointer-events-none absolute inset-y-0 bg-background/55"
+                    style={{
+                      left: `${endPct}%`,
+                      width: `${100 - endPct}%`,
+                    }}
+                  />
+
+                  {/* Kept range outline */}
+                  <div
+                    className="pointer-events-none absolute inset-y-1 rounded-sm border border-primary/70"
+                    style={{
+                      left: `${startPct}%`,
+                      width: `${Math.max(endPct - startPct, 2)}%`,
+                    }}
+                  />
+
+                  <button
+                    type="button"
+                    aria-label={`Crop start of clip ${segment.clip.order + 1}`}
+                    className="absolute inset-y-0 z-20 w-2 -translate-x-1/2 cursor-ew-resize bg-primary"
+                    style={{ left: `${startPct}%` }}
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setDragEdge({
+                        clipId: segment.clip.id,
+                        edge: "start",
+                      });
+                    }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Crop end of clip ${segment.clip.order + 1}`}
+                    className="absolute inset-y-0 z-20 w-2 -translate-x-1/2 cursor-ew-resize bg-primary"
+                    style={{ left: `${endPct}%` }}
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setDragEdge({ clipId: segment.clip.id, edge: "end" });
+                    }}
+                  />
+
+                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-background/80 px-0.5 text-[10px] tabular-nums">
+                    <button
+                      type="button"
+                      className="px-1 hover:text-primary"
+                      aria-label="Move earlier"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        shiftOrder(segment.clip.id, -1);
+                      }}
+                    >
+                      ◀
+                    </button>
+                    <span>
+                      {segment.clip.order + 1} · {segment.kept.toFixed(1)}s
+                    </span>
+                    <button
+                      type="button"
+                      className="px-1 hover:text-primary"
+                      aria-label="Move later"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        shiftOrder(segment.clip.id, 1);
+                      }}
+                    >
+                      ▶
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full rounded-full bg-primary"
+          style={{
+            width:
+              totalKeptSec > 0
+                ? `${(elapsedSec / totalKeptSec) * 100}%`
+                : "0%",
           }}
         />
       </div>

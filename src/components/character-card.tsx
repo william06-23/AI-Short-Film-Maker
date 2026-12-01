@@ -183,7 +183,7 @@ export function CharacterCard({
           {(["front", "side", "back"] as const).map((view) => (
             <CharacterViewTile
               key={view}
-              compact
+              size="xs"
               src={character.views?.[view] ?? null}
               label={view}
               fileName={`${character.name || "character"}-base-${view}.svg`}
@@ -193,30 +193,27 @@ export function CharacterCard({
 
         {costumes.length > 0 && (
           <>
-            <p className="mt-3 text-[11px] font-medium text-muted-foreground">
+            <p className="mt-2 text-[11px] font-medium text-muted-foreground">
               Costumes
             </p>
             <div className="mt-1 flex gap-2 overflow-x-auto pb-1">
               {costumes.map((costume) => (
                 <div
                   key={costume.id}
-                  className="w-56 shrink-0 rounded-lg border border-border/70 p-2"
+                  className="flex shrink-0 items-center gap-1 rounded-lg border border-border/70 px-2 py-1.5"
                 >
-                  <p className="mb-1 line-clamp-1 text-[11px] text-muted-foreground">
+                  <p className="mr-1 max-w-20 truncate text-[10px] text-muted-foreground">
                     {costume.description || "Costume"}
                   </p>
-                  <div className="flex gap-1">
-                    {(["front", "side", "back"] as const).map((view) => (
-                      <div key={view} className="w-16 shrink-0">
-                        <CharacterViewTile
-                          compact
-                          src={costume.views?.[view] ?? null}
-                          label={view}
-                          fileName={`${character.name || "character"}-costume-${view}.svg`}
-                        />
-                      </div>
-                    ))}
-                  </div>
+                  {(["front", "side", "back"] as const).map((view) => (
+                    <CharacterViewTile
+                      key={view}
+                      size="xs"
+                      src={costume.views?.[view] ?? null}
+                      label={view}
+                      fileName={`${character.name || "character"}-costume-${view}.svg`}
+                    />
+                  ))}
                 </div>
               ))}
             </div>
@@ -281,11 +278,11 @@ export function CharacterCard({
           </div>
         </div>
 
-        <div className="mt-2 grid grid-cols-3 gap-1.5">
+        <div className="mt-2 flex gap-1">
           {(["front", "side", "back"] as const).map((view) => (
             <CharacterViewTile
               key={view}
-              compact
+              size="xs"
               src={character.views?.[view] ?? null}
               label={view}
               fileName={`${character.name || "character"}-base-${view}.svg`}
@@ -294,7 +291,7 @@ export function CharacterCard({
         </div>
 
         {costumes.length > 0 && (
-          <div className="mt-3">
+          <div className="mt-2">
             <p className="mb-1 text-[11px] font-medium text-muted-foreground">
               Costumes
             </p>
@@ -302,30 +299,27 @@ export function CharacterCard({
               {costumes.map((costume) => (
                 <div
                   key={costume.id}
-                  className="w-56 shrink-0 rounded-lg border border-border/70 p-2"
+                  className="flex shrink-0 items-center gap-1 rounded-lg border border-border/70 px-2 py-1.5"
                 >
-                  <p className="mb-1 line-clamp-1 text-[11px] text-muted-foreground">
+                  <p className="mr-1 max-w-20 truncate text-[10px] text-muted-foreground">
                     {costume.description || "Costume"}
                   </p>
-                  <div className="flex gap-1">
-                    {(["front", "side", "back"] as const).map((view) => (
-                      <div key={view} className="w-16 shrink-0">
-                        <CharacterViewTile
-                          compact
-                          src={costume.views?.[view] ?? null}
-                          label={view}
-                          fileName={`${character.name || "character"}-costume-${view}.svg`}
-                        />
-                      </div>
-                    ))}
-                  </div>
+                  {(["front", "side", "back"] as const).map((view) => (
+                    <CharacterViewTile
+                      key={view}
+                      size="xs"
+                      src={costume.views?.[view] ?? null}
+                      label={view}
+                      fileName={`${character.name || "character"}-costume-${view}.svg`}
+                    />
+                  ))}
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        <div className="mt-3 flex flex-wrap gap-2 border-t border-border/70 pt-3">
+        <div className="mt-2 flex flex-wrap gap-2 border-t border-border/70 pt-2">
           <Button type="button" size="sm" onClick={startNewCostume}>
             <Shirt />
             Generate costume
@@ -381,11 +375,11 @@ export function CharacterCard({
           </Button>
         </header>
 
-        <div className="mb-3 grid grid-cols-3 gap-1.5 opacity-80">
+        <div className="mb-2 flex gap-1 opacity-80">
           {(["front", "side", "back"] as const).map((view) => (
             <CharacterViewTile
               key={view}
-              compact
+              size="xs"
               src={character.views?.[view] ?? null}
               label={`base ${view}`}
               fileName={`${character.name || "character"}-base-${view}.svg`}
@@ -420,10 +414,11 @@ export function CharacterCard({
           activeCostume.status === "preview" ||
           activeCostume.views) && (
           <div className="mt-3 space-y-2">
-            <div className="grid grid-cols-3 gap-2">
+            <div className="flex gap-1.5">
               {(["front", "side", "back"] as const).map((view) => (
                 <CharacterViewTile
                   key={view}
+                  size="sm"
                   src={activeCostume.views?.[view] ?? null}
                   label={view}
                   loading={activeCostume.status === "generating"}
@@ -676,10 +671,11 @@ export function CharacterCard({
           <p className="text-[11px] text-muted-foreground">
             Base generate always uses plain medium-gray clothes.
           </p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="flex gap-1.5">
             {(["front", "side", "back"] as const).map((view) => (
               <CharacterViewTile
                 key={view}
+                size="sm"
                 src={character.views?.[view] ?? null}
                 label={view}
                 loading={character.status === "generating"}

@@ -41,7 +41,7 @@ export function CharacterDesigner({
   ).length;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <header className="space-y-2">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-ink">
           Step 1 · Character design
@@ -64,22 +64,25 @@ export function CharacterDesigner({
         </p>
       </header>
 
-      <div className="flex flex-col gap-2.5">
-        {characters.map((character, index) => (
-          <CharacterCard
-            key={character.id}
-            character={character}
-            index={index}
-            canRemove={characters.length > 1}
-            onChange={updateCharacter}
-            onRemove={removeCharacter}
-          />
-        ))}
+      <div>
+        <h2 className="font-heading mb-2 text-xl tracking-tight">Cast</h2>
+        <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+          {characters.map((character, index) => (
+            <CharacterCard
+              key={character.id}
+              character={character}
+              index={index}
+              canRemove={characters.length > 1}
+              onChange={updateCharacter}
+              onRemove={removeCharacter}
+            />
+          ))}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-border pt-3">
         <p className="text-sm text-muted-foreground">
-          Add another cast member whenever the short needs one.
+          Aim to keep about three cast cards visible at once.
         </p>
         <Button type="button" size="sm" onClick={addCharacter}>
           <Plus />

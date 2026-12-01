@@ -2,19 +2,27 @@
 
 import { Download } from "lucide-react";
 
+import { cn } from "@/lib/utils";
+
 type CharacterViewTileProps = {
   src: string | null;
   label: string;
   fileName: string;
-  compact?: boolean;
+  size?: "xs" | "sm" | "md";
   loading?: boolean;
 };
+
+const sizeClass = {
+  xs: "h-14 w-11",
+  sm: "h-20 w-16",
+  md: "h-28 w-20",
+} as const;
 
 export function CharacterViewTile({
   src,
   label,
   fileName,
-  compact = false,
+  size = "sm",
   loading = false,
 }: CharacterViewTileProps) {
   function handleDownload() {
@@ -27,19 +35,16 @@ export function CharacterViewTile({
 
   return (
     <div
-      className={`group relative overflow-hidden rounded-lg border border-border/70 bg-muted/30 ${
-        compact ? "aspect-square" : "aspect-[3/4] max-h-40"
-      }`}
+      className={cn(
+        "group relative shrink-0 overflow-hidden rounded-md border border-border/70 bg-muted/30",
+        sizeClass[size]
+      )}
     >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
-          alt={label}
-          className="size-full object-cover"
-        />
+        <img src={src} alt={label} className="size-full object-cover" />
       ) : (
-        <div className="flex size-full items-center justify-center text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+        <div className="flex size-full items-center justify-center text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
           {loading ? "…" : label}
         </div>
       )}
@@ -49,9 +54,9 @@ export function CharacterViewTile({
           type="button"
           aria-label={`Download ${label}`}
           onClick={handleDownload}
-          className="absolute top-1.5 right-1.5 inline-flex size-7 items-center justify-center rounded-md border border-border/80 bg-background/90 text-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+          className="absolute top-0.5 right-0.5 inline-flex size-5 items-center justify-center rounded border border-border/80 bg-background/90 text-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
         >
-          <Download className="size-3.5" />
+          <Download className="size-3" />
         </button>
       )}
     </div>
