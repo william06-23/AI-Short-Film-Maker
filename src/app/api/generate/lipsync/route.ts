@@ -27,11 +27,36 @@ async function fetchToFile(url: string, dest: string): Promise<void> {
     return;
   }
 
-  const res = await fetch(url);
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error("Invalid media URL");
+  }
+  if (parsed.protocol !== "https:") {
+    throw new Error("Only https media URLs are allowed");
+  }
+  const host = parsed.hostname.toLowerCase();
+  const allowed =
+    host === "fal.media" ||
+    host.endsWith(".fal.media") ||
+    host.endsWith(".fal.ai") ||
+    host === "v3.fal.media";
+  if (!allowed) {
+    throw new Error("Media host is not allowed");
+  }
+
+  const res = await fetch(parsed.toString(), {
+    redirect: "error",
+    signal: AbortSignal.timeout(60_000),
+  });
   if (!res.ok) {
     throw new Error(`Failed to download media (${res.status})`);
   }
   const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.byteLength > 40 * 1024 * 1024) {
+    throw new Error("Media file too large");
+  }
   await writeFile(dest, buf);
 }
 
