@@ -260,11 +260,11 @@ export async function generateClipMedia(
     if (!res.ok || !data.mediaUrl) {
       throw new Error(
         data.error === "unauthorized"
-          ? "Unlock generate (top right): access password or your own fal key."
+          ? "Unlock generate (top right) with your fal.ai API key."
           : data.error === "invalid_byok"
             ? "That fal API key does not look valid."
             : data.error === "missing_fal_key"
-              ? "No fal key available. Unlock with the password or paste your own key."
+              ? "No fal key available. Paste your fal.ai API key in Unlock generate."
               : data.message || data.error || "Clip generation failed"
       );
     }

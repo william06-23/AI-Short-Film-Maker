@@ -111,7 +111,7 @@ export async function POST(request: Request) {
 
     const script = join(process.cwd(), "scripts", "sadtalker_infer.py");
     const python = process.env.SADTALKER_PYTHON?.trim() || "python3";
-    // Minimal env only — never inherit FAL_KEY / access password / other secrets.
+    // Minimal env only — never inherit host secrets into the child process.
     const childEnv: Record<string, string | undefined> = {
       PATH: process.env.PATH,
       HOME: process.env.HOME,

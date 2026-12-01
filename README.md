@@ -26,16 +26,15 @@ Live app (when published via Cursor): see your Cursor app settings. Local defaul
 
 Never commit API keys.
 
-1. Copy `.env.example` → `.env.local`
-2. Set `FAL_KEY=…` (fal.ai key). `.env*` is gitignored; only `.env.example` (empty placeholders) is tracked.
-3. Optional: `SADTALKER_ROOT=/path/to/SadTalker` for local lipsync ([OpenTalker/SadTalker](https://github.com/OpenTalker/SadTalker)).
-4. For the published Cursor app, bind the secret name `FAL_KEY` in Cursor Secrets — do not paste keys into the repo or chat when you can avoid it.
+1. Copy `.env.example` → `.env.local` if you need local options (`.env*` is gitignored).
+2. Optional: `SADTALKER_ROOT=/path/to/SadTalker` for local lipsync ([OpenTalker/SadTalker](https://github.com/OpenTalker/SadTalker)).
+3. Published Shortstage does **not** bind a host fal key. Every visitor pastes their own fal.ai key in the UI (session-only).
 
-If `FAL_KEY` is missing, the app falls back to sample stand-ins (same as Test mode media).
+Without a visitor fal key, generate falls back to sample stand-ins (same as Test mode media).
 
 Generate APIs only accept inline `data:` media (no arbitrary remote URLs forwarded to fal), and are rate-limited.
 
-**Auth / keys:** Prefer the visitor’s own fal key (BYOK) in the top-right panel (session-only). The access password (`SHORTSTAGE_ACCESS_PASSWORD`) unlocks host `FAL_KEY` with a **strict hourly quota** (per IP + global) so a shared password cannot drain fal spend. Failed passwords are capped at 5/hour/IP. Never commit passwords or API keys.
+**Auth / keys:** Generate requires the visitor’s own fal.ai API key (BYOK) in the top-right panel. There is no shared access password and no host `FAL_KEY` spend.
 
 ## Where media is stored
 
