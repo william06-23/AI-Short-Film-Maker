@@ -10,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { MediaFrame } from "@/components/media-frame";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { generateClipMedia, keptDurationSec } from "@/lib/clips";
@@ -43,7 +44,12 @@ export function ClipCard({
   async function runGenerate(nextAttempt: number) {
     onChange(clip.id, { status: "generating" });
     try {
-      const mediaUrl = await generateClipMedia(clip, scene.title, nextAttempt);
+      const mediaUrl = await generateClipMedia(
+        clip,
+        scene,
+        characters,
+        nextAttempt
+      );
       setAttempt(nextAttempt);
       onChange(clip.id, {
         mediaUrl,
@@ -71,11 +77,10 @@ export function ClipCard({
           }}
         >
           {clip.mediaUrl && clip.status !== "cut" ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <MediaFrame
               src={clip.mediaUrl}
               alt={`Clip ${clip.order + 1}`}
-              className="aspect-video w-full object-cover"
+              className="aspect-video w-full"
             />
           ) : (
             <div className="flex aspect-video items-center justify-center px-1 text-center text-[10px] text-muted-foreground">

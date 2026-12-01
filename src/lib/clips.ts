@@ -1,5 +1,5 @@
 import type { Character, Scene, SceneClip } from "@/lib/types";
-import { generationDelay } from "@/lib/test-mode";
+import { isTestModeEnabled, generationDelay } from "@/lib/test-mode";
 
 export const CLIP_DURATION_SEC = 5;
 
@@ -183,13 +183,79 @@ export function createClipPoster(
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+/** Collect costume/base front sheets for MiniMax reference-to-video. */
+export function referenceImagesForClip(
+  scene: Scene,
+  characters: Character[]
+): { referenceImageUrls: string[]; firstFrameUrl: string | null } {
+  const urls: string[] = [];
+  let firstFrameUrl: string | null = null;
+
+  for (const entry of scene.cast) {
+    const character = characters.find((item) => item.id === entry.characterId);
+    if (!character) continue;
+    const costume = character.costumes.find(
+      (item) => item.id === entry.costumeId && item.status === "accepted"
+    );
+    const front =
+      costume?.views?.front ?? character.views?.front ?? character.referenceImage;
+    if (front) {
+      urls.push(front);
+      if (!firstFrameUrl) firstFrameUrl = front;
+    }
+  }
+
+  return { referenceImageUrls: urls.slice(0, 9), firstFrameUrl };
+}
+
 export async function generateClipMedia(
   clip: SceneClip,
-  sceneTitle: string,
+  scene: Scene,
+  characters: Character[],
   attempt = 1
 ): Promise<string> {
-  await generationDelay(700 + attempt * 90);
-  return createClipPoster(clip, sceneTitle, attempt);
+  if (isTestModeEnabled()) {
+    await generationDelay(700 + attempt * 90);
+    return createClipPoster(clip, scene.title, attempt);
+  }
+
+  const { referenceImageUrls, firstFrameUrl } = referenceImagesForClip(
+    scene,
+    characters
+  );
+
+  try {
+    const res = await fetch("/api/generate/clip", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prompt: clip.prompt,
+        durationSec: clip.durationSec,
+        referenceImageUrls,
+        firstFrameUrl,
+        attempt,
+      }),
+    });
+    const data = (await res.json()) as {
+      mediaUrl?: string;
+      error?: string;
+      message?: string;
+    };
+    if (!res.ok || !data.mediaUrl) {
+      if (data.error === "missing_fal_key") {
+        await generationDelay(700 + attempt * 90);
+        return createClipPoster(clip, scene.title, attempt);
+      }
+      throw new Error(data.message || data.error || "Clip generation failed");
+    }
+    return data.mediaUrl;
+  } catch (error) {
+    if (error instanceof Error && error.message === "missing_fal_key") {
+      await generationDelay(700 + attempt * 90);
+      return createClipPoster(clip, scene.title, attempt);
+    }
+    throw error;
+  }
 }
 
 export function keptDurationSec(clip: SceneClip): number {

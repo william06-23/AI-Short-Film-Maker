@@ -1,5 +1,5 @@
 import type { DialogueLine, FilmScript, SceneClip } from "@/lib/types";
-import { generationDelay } from "@/lib/test-mode";
+import { isTestModeEnabled, generationDelay } from "@/lib/test-mode";
 
 export function createEmptyScript(): FilmScript {
   return {
@@ -78,17 +78,12 @@ export type LipsyncResult = {
   audioUrl: string;
 };
 
-/** Sample lipsync + audio; keeps the original clip URL untouched. */
-export async function runLipsyncAndAudio(
+async function sampleLipsync(
   line: DialogueLine,
-  originalMediaUrl: string | null,
+  originalMediaUrl: string,
   voiceDescription: string
 ): Promise<LipsyncResult> {
   await generationDelay(800);
-  if (!originalMediaUrl) {
-    throw new Error("No original clip to lipsync");
-  }
-
   let lipsyncedMediaUrl = originalMediaUrl;
   if (originalMediaUrl.startsWith("data:image/svg+xml")) {
     const decoded = decodeURIComponent(
@@ -104,7 +99,99 @@ export async function runLipsyncAndAudio(
 
   return {
     lipsyncedMediaUrl,
-    audioUrl: createSampleAudioDataUrl(`${line.id}:${line.text}:${voiceDescription}`),
+    audioUrl: createSampleAudioDataUrl(
+      `${line.id}:${line.text}:${voiceDescription}`
+    ),
+  };
+}
+
+/**
+ * ElevenLabs v4 TTS + local SadTalker lipsync.
+ * Original clip media stays untouched; lipsync writes a separate URL.
+ */
+export async function runLipsyncAndAudio(
+  line: DialogueLine,
+  originalMediaUrl: string | null,
+  voiceDescription: string,
+  sourceImageUrl: string | null = null
+): Promise<LipsyncResult> {
+  if (!originalMediaUrl && !sourceImageUrl) {
+    throw new Error("No original clip or face image to lipsync");
+  }
+
+  if (isTestModeEnabled()) {
+    return sampleLipsync(
+      line,
+      originalMediaUrl ?? sourceImageUrl!,
+      voiceDescription
+    );
+  }
+
+  let audioUrl: string;
+  try {
+    const ttsRes = await fetch("/api/generate/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: line.text,
+        voiceDescription,
+      }),
+    });
+    const ttsData = (await ttsRes.json()) as {
+      audioUrl?: string;
+      error?: string;
+      message?: string;
+    };
+    if (!ttsRes.ok || !ttsData.audioUrl) {
+      if (ttsData.error === "missing_fal_key") {
+        return sampleLipsync(
+          line,
+          originalMediaUrl ?? sourceImageUrl!,
+          voiceDescription
+        );
+      }
+      throw new Error(ttsData.message || ttsData.error || "TTS failed");
+    }
+    audioUrl = ttsData.audioUrl;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("missing_fal_key")) {
+      return sampleLipsync(
+        line,
+        originalMediaUrl ?? sourceImageUrl!,
+        voiceDescription
+      );
+    }
+    throw error;
+  }
+
+  const face = sourceImageUrl ?? originalMediaUrl;
+  const lipsyncRes = await fetch("/api/generate/lipsync", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sourceImageUrl: face,
+      audioUrl,
+      fallbackMediaUrl: originalMediaUrl,
+    }),
+  });
+  const lipsyncData = (await lipsyncRes.json()) as {
+    lipsyncedMediaUrl?: string;
+    error?: string;
+    message?: string;
+  };
+
+  if (!lipsyncRes.ok) {
+    // Keep TTS audio even if SadTalker is missing / fails.
+    return {
+      audioUrl,
+      lipsyncedMediaUrl: originalMediaUrl ?? face!,
+    };
+  }
+
+  return {
+    audioUrl,
+    lipsyncedMediaUrl:
+      lipsyncData.lipsyncedMediaUrl ?? originalMediaUrl ?? face!,
   };
 }
 

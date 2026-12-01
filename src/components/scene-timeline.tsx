@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 
+import { MediaFrame } from "@/components/media-frame";
 import { Button } from "@/components/ui/button";
 import { keptDurationSec } from "@/lib/clips";
 import type { SceneClip } from "@/lib/types";
@@ -213,12 +214,10 @@ export function SceneTimeline({
                   onClick={() => onFocusClip(segment.clip.id)}
                 >
                   {segment.clip.mediaUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <MediaFrame
                       src={segment.clip.mediaUrl}
                       alt=""
-                      className="size-full object-cover opacity-80"
-                      draggable={false}
+                      className="size-full opacity-80"
                     />
                   ) : null}
 

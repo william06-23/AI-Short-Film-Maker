@@ -3,7 +3,7 @@ import type {
   CharacterCostume,
   CharacterViews,
 } from "@/lib/types";
-import { generationDelay } from "@/lib/test-mode";
+import { isTestModeEnabled, generationDelay } from "@/lib/test-mode";
 
 export const VOICE_PRESETS = [
   "Soft and quiet",
@@ -96,14 +96,12 @@ function buildViewSvg(options: {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-/** Base character always wears plain medium-gray clothes. */
-export async function generateCharacterViews(
+async function sampleCharacterViews(
   character: Character,
-  attempt = 1
+  attempt: number
 ): Promise<CharacterViews> {
   await generationDelay(900 + attempt * 120);
-  const lookLine =
-    character.description.trim() || "No look notes yet";
+  const lookLine = character.description.trim() || "No look notes yet";
 
   return {
     front: buildViewSvg({
@@ -136,11 +134,10 @@ export async function generateCharacterViews(
   };
 }
 
-/** Costume generation uses the accepted base views as input context. */
-export async function generateCostumeViews(
+async function sampleCostumeViews(
   character: Character,
   costume: CharacterCostume,
-  attempt = 1
+  attempt: number
 ): Promise<CharacterViews> {
   await generationDelay(900 + attempt * 120);
   const hue = hashHue(costume.description || costume.id);
@@ -180,6 +177,79 @@ export async function generateCostumeViews(
       clothesColorDark,
     }),
   };
+}
+
+async function requestViews(body: Record<string, unknown>): Promise<CharacterViews> {
+  const res = await fetch("/api/generate/character", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json()) as {
+    views?: CharacterViews;
+    error?: string;
+    message?: string;
+  };
+  if (!res.ok || !data.views) {
+    if (data.error === "missing_fal_key") {
+      throw new Error("missing_fal_key");
+    }
+    throw new Error(data.message || data.error || "Character generation failed");
+  }
+  return data.views;
+}
+
+/** Base character always wears plain medium-gray clothes. Uses Flux Dev (+ IP-Adapter when a reference is set). */
+export async function generateCharacterViews(
+  character: Character,
+  attempt = 1
+): Promise<CharacterViews> {
+  if (isTestModeEnabled()) {
+    return sampleCharacterViews(character, attempt);
+  }
+
+  try {
+    return await requestViews({
+      name: character.name,
+      description: character.description,
+      referenceImage: character.referenceImage,
+      mode: "base",
+      attempt,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "missing_fal_key") {
+      return sampleCharacterViews(character, attempt);
+    }
+    throw error;
+  }
+}
+
+/** Costume generation uses the accepted base views as IP-Adapter input via Flux General. */
+export async function generateCostumeViews(
+  character: Character,
+  costume: CharacterCostume,
+  attempt = 1
+): Promise<CharacterViews> {
+  if (isTestModeEnabled()) {
+    return sampleCostumeViews(character, costume, attempt);
+  }
+
+  try {
+    return await requestViews({
+      name: character.name,
+      description: character.description,
+      referenceImage: character.referenceImage,
+      baseFrontUrl: character.views?.front ?? null,
+      mode: "costume",
+      costumeDescription: costume.description,
+      attempt,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "missing_fal_key") {
+      return sampleCostumeViews(character, costume, attempt);
+    }
+    throw error;
+  }
 }
 
 export function acceptedCostumes(character: Character): CharacterCostume[] {

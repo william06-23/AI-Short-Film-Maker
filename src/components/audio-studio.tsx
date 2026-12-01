@@ -11,6 +11,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 
+import { MediaFrame } from "@/components/media-frame";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { createDialogueLine, runLipsyncAndAudio } from "@/lib/audio";
@@ -100,10 +101,15 @@ export function AudioStudio({
     );
     patchLine(line.id, { status: "generating" });
     try {
+      const face =
+        speaker?.views?.front ??
+        speaker?.referenceImage ??
+        null;
       const result = await runLipsyncAndAudio(
         line,
         clip?.mediaUrl ?? null,
-        speaker?.voiceDescription ?? ""
+        speaker?.voiceDescription ?? "",
+        face
       );
       patchLine(line.id, {
         ...result,
@@ -410,11 +416,10 @@ export function AudioStudio({
                         </p>
                         <div className="overflow-hidden rounded-lg border border-border/70 bg-muted/30">
                           {original?.mediaUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
+                            <MediaFrame
                               src={original.mediaUrl}
                               alt="Original clip"
-                              className="aspect-video w-full object-cover"
+                              className="aspect-video w-full"
                             />
                           ) : (
                             <div className="flex aspect-video items-center justify-center text-xs text-muted-foreground">
@@ -435,11 +440,12 @@ export function AudioStudio({
                               Generating…
                             </div>
                           ) : line.lipsyncedMediaUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
+                            <MediaFrame
                               src={line.lipsyncedMediaUrl}
                               alt="Lipsynced clip"
-                              className="aspect-video w-full object-cover"
+                              className="aspect-video w-full"
+                              controls
+                              muted={false}
                             />
                           ) : (
                             <div className="flex aspect-video items-center justify-center text-xs text-muted-foreground">

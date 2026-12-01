@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Download, Pause, Play } from "lucide-react";
 
+import { MediaFrame } from "@/components/media-frame";
 import { Button } from "@/components/ui/button";
 import { clipsForExport } from "@/lib/audio";
 import { keptDurationSec } from "@/lib/clips";
@@ -158,11 +159,13 @@ export function ExportStudio({
 
       <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-border/80 bg-card/90">
         {active?.mediaUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <MediaFrame
             src={active.mediaUrl}
             alt={active.label}
-            className="aspect-video max-h-[min(60vh,520px)] w-full object-cover"
+            className="aspect-video max-h-[min(60vh,520px)] w-full"
+            autoPlay={playing}
+            muted={!active.audioUrl}
+            controls
           />
         ) : (
           <div className="flex aspect-video max-h-[min(60vh,520px)] items-center justify-center text-sm text-muted-foreground">

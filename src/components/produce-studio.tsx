@@ -10,6 +10,7 @@ import {
 import { Plus, X } from "lucide-react";
 
 import { ClipCard } from "@/components/clip-card";
+import { MediaFrame } from "@/components/media-frame";
 import { SceneTimeline } from "@/components/scene-timeline";
 import { Button } from "@/components/ui/button";
 import {
@@ -323,15 +324,16 @@ export function ProduceStudio({
                       <div className="p-2">
                         <div className="overflow-hidden rounded-lg border border-border/70 bg-muted/30">
                           {previewClip?.mediaUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
+                            <MediaFrame
                               src={previewClip.mediaUrl}
                               alt={
                                 previewClip
                                   ? `Clip ${previewClip.order + 1}`
                                   : "Preview"
                               }
-                              className="aspect-video w-full object-cover"
+                              className="aspect-video w-full"
+                              autoPlay={playing}
+                              muted
                             />
                           ) : (
                             <div className="flex aspect-video items-center justify-center text-xs text-muted-foreground">
