@@ -11,10 +11,17 @@ import {
 } from "lucide-react";
 
 import { MediaFrame } from "@/components/media-frame";
+import { VersionPager } from "@/components/version-pager";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { generateClipMedia, keptDurationSec } from "@/lib/clips";
 import type { Character, Scene, SceneClip } from "@/lib/types";
+import {
+  appendTake,
+  selectedTakeValue,
+  shiftSelectedTakeId,
+  takeIndex,
+} from "@/lib/versions";
 
 type ClipCardProps = {
   clip: SceneClip;
@@ -40,6 +47,8 @@ export function ClipCard({
     scene.cast.some((entry) => entry.characterId === character.id)
   );
   const kept = keptDurationSec(clip);
+  const takes = clip.mediaTakes ?? [];
+  const takeIdx = Math.max(0, takeIndex(takes, clip.selectedMediaTakeId));
 
   async function runGenerate(nextAttempt: number) {
     onChange(clip.id, { status: "generating" });
@@ -51,15 +60,34 @@ export function ClipCard({
         nextAttempt
       );
       setAttempt(nextAttempt);
+      const next = appendTake(takes, mediaUrl);
       onChange(clip.id, {
-        mediaUrl,
+        mediaUrl: next.value,
+        mediaTakes: next.takes,
+        selectedMediaTakeId: next.selectedId,
         status: "generated",
         trimStartSec: 0,
         trimEndSec: clip.durationSec,
       });
     } catch {
-      onChange(clip.id, { status: "suggested" });
+      onChange(clip.id, {
+        status: clip.mediaUrl ? "generated" : "suggested",
+      });
     }
+  }
+
+  function browse(delta: -1 | 1) {
+    const selectedId = shiftSelectedTakeId(
+      takes,
+      clip.selectedMediaTakeId,
+      delta
+    );
+    onChange(clip.id, {
+      selectedMediaTakeId: selectedId,
+      mediaUrl: selectedTakeValue(takes, selectedId, clip.mediaUrl),
+      trimStartSec: 0,
+      trimEndSec: clip.durationSec,
+    });
   }
 
   return (
@@ -139,30 +167,55 @@ export function ClipCard({
                     : clip.status === "cut"
                       ? "suggested"
                       : clip.status,
-                mediaUrl:
-                  clip.status === "accepted" || clip.status === "generated"
-                    ? null
-                    : clip.mediaUrl,
               })
             }
           />
 
           <div
-            className="flex flex-wrap gap-1.5"
+            className="flex flex-wrap items-center gap-1.5"
             onClick={(event) => event.stopPropagation()}
           >
+            <VersionPager
+              index={takeIdx}
+              count={takes.length}
+              onPrev={() => browse(-1)}
+              onNext={() => browse(1)}
+            />
             {clip.status === "generating" ? (
               <Button type="button" size="xs" disabled>
                 <LoaderCircle className="animate-spin" />
                 Generating
               </Button>
             ) : null}
-            {(clip.status === "suggested" || clip.status === "cut") && (
-              <Button type="button" size="xs" onClick={() => runGenerate(1)}>
-                <Sparkles />
-                Generate
-              </Button>
-            )}
+            {(clip.status === "suggested" || clip.status === "cut") &&
+              !clip.mediaUrl && (
+                <Button type="button" size="xs" onClick={() => runGenerate(1)}>
+                  <Sparkles />
+                  Generate
+                </Button>
+              )}
+            {(clip.status === "suggested" || clip.status === "cut") &&
+              clip.mediaUrl && (
+                <>
+                  <Button
+                    type="button"
+                    size="xs"
+                    onClick={() => onChange(clip.id, { status: "accepted" })}
+                  >
+                    <Check />
+                    Accept
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => runGenerate(attempt + 1)}
+                  >
+                    <RotateCcw />
+                    Regenerate
+                  </Button>
+                </>
+              )}
             {(clip.status === "generated" || clip.status === "accepted") && (
               <>
                 {clip.status !== "accepted" && (

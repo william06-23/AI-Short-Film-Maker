@@ -13,6 +13,7 @@ import {
 
 import { MediaFrame } from "@/components/media-frame";
 import { ResolvedAudio } from "@/components/resolved-audio";
+import { VersionPager } from "@/components/version-pager";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { createDialogueLine, runLipsyncAndAudio } from "@/lib/audio";
@@ -24,6 +25,12 @@ import type {
   Scene,
   SceneClip,
 } from "@/lib/types";
+import {
+  appendTake,
+  selectedTakeValue,
+  shiftSelectedTakeId,
+  takeIndex,
+} from "@/lib/versions";
 
 type AudioStudioProps = {
   scenes: Scene[];
@@ -112,13 +119,30 @@ export function AudioStudio({
         speaker?.voiceDescription ?? "",
         face
       );
+      const next = appendTake(line.takes ?? [], result);
       patchLine(line.id, {
         ...result,
+        takes: next.takes,
+        selectedTakeId: next.selectedId,
         status: "review",
       });
     } catch {
-      patchLine(line.id, { status: "draft" });
+      patchLine(line.id, {
+        status:
+          line.audioUrl || line.lipsyncedMediaUrl ? "review" : "draft",
+      });
     }
+  }
+
+  function browseLine(line: DialogueLine, delta: -1 | 1) {
+    const takes = line.takes ?? [];
+    const selectedId = shiftSelectedTakeId(takes, line.selectedTakeId, delta);
+    const value = selectedTakeValue(takes, selectedId);
+    patchLine(line.id, {
+      selectedTakeId: selectedId,
+      lipsyncedMediaUrl: value?.lipsyncedMediaUrl ?? line.lipsyncedMediaUrl,
+      audioUrl: value?.audioUrl ?? line.audioUrl,
+    });
   }
 
   async function generateAll() {
@@ -497,7 +521,16 @@ export function AudioStudio({
                       </div>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <VersionPager
+                        index={Math.max(
+                          0,
+                          takeIndex(line.takes ?? [], line.selectedTakeId)
+                        )}
+                        count={(line.takes ?? []).length}
+                        onPrev={() => browseLine(line, -1)}
+                        onNext={() => browseLine(line, 1)}
+                      />
                       {line.status !== "accepted" &&
                         line.status !== "generating" && (
                           <Button

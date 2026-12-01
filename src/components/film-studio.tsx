@@ -13,6 +13,11 @@ import { TestModeToggle } from "@/components/test-mode-toggle";
 import { createEmptyScript } from "@/lib/audio";
 import { createInitialCharacters } from "@/lib/characters";
 import { loadProject, saveProject } from "@/lib/local-media";
+import {
+  migrateCharacter,
+  migrateClipsByScene,
+  migrateScript,
+} from "@/lib/project-migrate";
 import { createInitialScenes } from "@/lib/scenes";
 import { setTestModeEnabled } from "@/lib/test-mode";
 import type {
@@ -50,16 +55,22 @@ export function FilmStudio() {
         setTestMode(Boolean(saved.testMode));
         setTestModeEnabled(Boolean(saved.testMode));
         if (Array.isArray(saved.characters) && saved.characters.length > 0) {
-          setCharacters(saved.characters as Character[]);
+          setCharacters(
+            (saved.characters as Character[]).map(migrateCharacter)
+          );
         }
         if (Array.isArray(saved.scenes) && saved.scenes.length > 0) {
           setScenes(saved.scenes as Scene[]);
         }
         if (saved.clipsByScene && typeof saved.clipsByScene === "object") {
-          setClipsByScene(saved.clipsByScene as Record<string, SceneClip[]>);
+          setClipsByScene(
+            migrateClipsByScene(
+              saved.clipsByScene as Record<string, SceneClip[]>
+            )
+          );
         }
         if (saved.script && typeof saved.script === "object") {
-          setScript(saved.script as FilmScript);
+          setScript(migrateScript(saved.script as FilmScript));
         }
       } finally {
         if (!cancelled) setReady(true);

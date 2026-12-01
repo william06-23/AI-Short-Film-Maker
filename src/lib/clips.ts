@@ -37,6 +37,8 @@ export function createClip(
     trimEndSec: CLIP_DURATION_SEC,
     status: "suggested",
     mediaUrl: null,
+    mediaTakes: [],
+    selectedMediaTakeId: null,
     characterIds: scene.cast.map((entry) => entry.characterId),
   };
 }
@@ -147,6 +149,8 @@ export function buildStoryboardForScene(
       trimEndSec: CLIP_DURATION_SEC,
       status: "suggested" as const,
       mediaUrl: null,
+      mediaTakes: [],
+      selectedMediaTakeId: null,
       characterIds: scene.cast.map((entry) => entry.characterId),
     };
   });

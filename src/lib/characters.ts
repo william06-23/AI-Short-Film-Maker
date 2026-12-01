@@ -26,6 +26,8 @@ export function createCharacter(id?: string): Character {
     voiceDescription: "",
     referenceImage: null,
     views: null,
+    viewTakes: [],
+    selectedViewTakeId: null,
     status: "draft",
     phase: "designing",
     costumes: [],
@@ -37,6 +39,8 @@ export function createCostume(id?: string): CharacterCostume {
     id: id ?? crypto.randomUUID(),
     description: "",
     views: null,
+    viewTakes: [],
+    selectedViewTakeId: null,
     status: "draft",
   };
 }

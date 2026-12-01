@@ -101,6 +101,7 @@ Do **not** invent a second app shell. Extend `FilmStudio` state and the matching
 - Base generate: medium-gray clothes; Flux Dev (IP-Adapter if `referenceImage`).
 - Costumes: Flux General + IP-Adapter from base front.
 - `voiceDescription` feeds ElevenLabs voice picking.
+- Regenerations append `viewTakes` / `mediaTakes` / dialogue `takes`; left/right pager chooses which version is selected. Old takes stay until Accept (and remain browsable).
 
 ### Produce
 

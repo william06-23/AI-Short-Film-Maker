@@ -29,6 +29,8 @@ export function createDialogueLine(
     speakerCharacterId: null,
     lipsyncedMediaUrl: null,
     audioUrl: null,
+    takes: [],
+    selectedTakeId: null,
     status: "draft",
     pitch: 1,
     volume: 1,

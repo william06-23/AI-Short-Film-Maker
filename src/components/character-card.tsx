@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { CharacterViewTile } from "@/components/character-view-tile";
+import { VersionPager } from "@/components/version-pager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,6 +25,12 @@ import {
 } from "@/lib/characters";
 import { stashMedia } from "@/lib/local-media";
 import type { Character, CharacterCostume } from "@/lib/types";
+import {
+  appendTake,
+  selectedTakeValue,
+  shiftSelectedTakeId,
+  takeIndex,
+} from "@/lib/versions";
 
 type CharacterCardProps = {
   character: Character;
@@ -71,14 +78,22 @@ export function CharacterCard({
 
   async function runGenerateBase(nextAttempt: number) {
     setError(null);
-    onChange(character.id, { status: "generating", views: null });
+    onChange(character.id, { status: "generating" });
     try {
       const views = await generateCharacterViews(character, nextAttempt);
       setAttempt(nextAttempt);
-      onChange(character.id, { views, status: "preview" });
+      const next = appendTake(character.viewTakes ?? [], views);
+      onChange(character.id, {
+        views: next.value,
+        viewTakes: next.takes,
+        selectedViewTakeId: next.selectedId,
+        status: "preview",
+      });
     } catch {
       setError("Could not generate character. Try again.");
-      onChange(character.id, { status: "draft" });
+      onChange(character.id, {
+        status: character.views ? "preview" : "draft",
+      });
     }
   }
 
@@ -87,7 +102,7 @@ export function CharacterCard({
     nextAttempt: number
   ) {
     setError(null);
-    patchCostume(costume.id, { status: "generating", views: null });
+    patchCostume(costume.id, { status: "generating" });
     try {
       const views = await generateCostumeViews(
         character,
@@ -95,11 +110,45 @@ export function CharacterCard({
         nextAttempt
       );
       setCostumeAttempt(nextAttempt);
-      patchCostume(costume.id, { views, status: "preview" });
+      const next = appendTake(costume.viewTakes ?? [], views);
+      patchCostume(costume.id, {
+        views: next.value,
+        viewTakes: next.takes,
+        selectedViewTakeId: next.selectedId,
+        status: "preview",
+      });
     } catch {
       setError("Could not generate costume. Try again.");
-      patchCostume(costume.id, { status: "draft" });
+      patchCostume(costume.id, {
+        status: costume.views ? "preview" : "draft",
+      });
     }
+  }
+
+  function browseBase(delta: -1 | 1) {
+    const takes = character.viewTakes ?? [];
+    const selectedId = shiftSelectedTakeId(
+      takes,
+      character.selectedViewTakeId,
+      delta
+    );
+    onChange(character.id, {
+      selectedViewTakeId: selectedId,
+      views: selectedTakeValue(takes, selectedId, character.views),
+    });
+  }
+
+  function browseCostume(costume: CharacterCostume, delta: -1 | 1) {
+    const takes = costume.viewTakes ?? [];
+    const selectedId = shiftSelectedTakeId(
+      takes,
+      costume.selectedViewTakeId,
+      delta
+    );
+    patchCostume(costume.id, {
+      selectedViewTakeId: selectedId,
+      views: selectedTakeValue(takes, selectedId, costume.views),
+    });
   }
 
   function patchCostume(costumeId: string, patch: Partial<CharacterCostume>) {
@@ -418,6 +467,23 @@ export function CharacterCard({
           activeCostume.status === "preview" ||
           activeCostume.views) && (
           <div className="mt-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] text-muted-foreground">
+                Costume versions stay until you accept one.
+              </p>
+              <VersionPager
+                index={Math.max(
+                  0,
+                  takeIndex(
+                    activeCostume.viewTakes ?? [],
+                    activeCostume.selectedViewTakeId
+                  )
+                )}
+                count={(activeCostume.viewTakes ?? []).length}
+                onPrev={() => browseCostume(activeCostume, -1)}
+                onNext={() => browseCostume(activeCostume, 1)}
+              />
+            </div>
             <div className="flex gap-1.5">
               {(["front", "side", "back"] as const).map((view) => (
                 <CharacterViewTile
@@ -425,7 +491,10 @@ export function CharacterCard({
                   size="sm"
                   src={activeCostume.views?.[view] ?? null}
                   label={view}
-                  loading={activeCostume.status === "generating"}
+                  loading={
+                    activeCostume.status === "generating" &&
+                    !activeCostume.views
+                  }
                   fileName={`${character.name || "character"}-costume-${view}.svg`}
                 />
               ))}
@@ -672,9 +741,20 @@ export function CharacterCard({
 
       {showBaseResults && (
         <div className="mt-3 space-y-2 border-t border-border/70 pt-3">
-          <p className="text-[11px] text-muted-foreground">
-            Base generate always uses plain medium-gray clothes.
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] text-muted-foreground">
+              Base generate always uses plain medium-gray clothes.
+            </p>
+            <VersionPager
+              index={Math.max(
+                0,
+                takeIndex(character.viewTakes ?? [], character.selectedViewTakeId)
+              )}
+              count={(character.viewTakes ?? []).length}
+              onPrev={() => browseBase(-1)}
+              onNext={() => browseBase(1)}
+            />
+          </div>
           <div className="flex gap-1.5">
             {(["front", "side", "back"] as const).map((view) => (
               <CharacterViewTile
@@ -682,7 +762,7 @@ export function CharacterCard({
                 size="sm"
                 src={character.views?.[view] ?? null}
                 label={view}
-                loading={character.status === "generating"}
+                loading={character.status === "generating" && !character.views}
                 fileName={`${character.name || "character"}-base-${view}.svg`}
               />
             ))}

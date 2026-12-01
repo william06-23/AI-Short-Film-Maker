@@ -1,3 +1,5 @@
+import type { GenerationTake } from "@/lib/versions";
+
 export type PipelineStepId =
   | "characters"
   | "planning"
@@ -19,6 +21,9 @@ export type CharacterCostume = {
   id: string;
   description: string;
   views: CharacterViews | null;
+  /** Kept generations until the user accepts one. */
+  viewTakes: GenerationTake<CharacterViews>[];
+  selectedViewTakeId: string | null;
   status: CostumeStatus;
 };
 
@@ -35,8 +40,10 @@ export type Character = {
   /** How they should sound for later audio / lipsync. */
   voiceDescription: string;
   referenceImage: string | null;
-  /** Base turnaround in plain medium-gray clothes. */
+  /** Currently selected base turnaround in plain medium-gray clothes. */
   views: CharacterViews | null;
+  viewTakes: GenerationTake<CharacterViews>[];
+  selectedViewTakeId: string | null;
   status: CharacterStatus;
   phase: CharacterPhase;
   costumes: CharacterCostume[];
@@ -72,6 +79,8 @@ export type SceneClip = {
   trimEndSec: number;
   status: ClipStatus;
   mediaUrl: string | null;
+  mediaTakes: GenerationTake<string>[];
+  selectedMediaTakeId: string | null;
   characterIds: string[];
 };
 
@@ -81,16 +90,23 @@ export type DialogueLineStatus =
   | "review"
   | "accepted";
 
+export type DialogueTake = {
+  lipsyncedMediaUrl: string;
+  audioUrl: string;
+};
+
 export type DialogueLine = {
   id: string;
   sceneId: string;
   clipId: string | null;
   text: string;
   speakerCharacterId: string | null;
-  /** Lipsynced video stand-in; original clip media stays on SceneClip.mediaUrl */
+  /** Currently selected lipsynced video; original clip stays on SceneClip.mediaUrl */
   lipsyncedMediaUrl: string | null;
-  /** Generated line audio stand-in */
+  /** Currently selected line audio */
   audioUrl: string | null;
+  takes: GenerationTake<DialogueTake>[];
+  selectedTakeId: string | null;
   status: DialogueLineStatus;
   pitch: number;
   volume: number;
