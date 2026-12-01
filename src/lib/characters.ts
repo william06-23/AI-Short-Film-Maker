@@ -1,0 +1,189 @@
+import type {
+  Character,
+  CharacterCostume,
+  CharacterViews,
+} from "@/lib/types";
+import { generationDelay } from "@/lib/test-mode";
+
+export const VOICE_PRESETS = [
+  "Soft and quiet",
+  "Clear and neutral",
+  "Warm and low",
+  "Rough and textured",
+  "Bright and quick",
+] as const;
+
+export function createCharacter(id?: string): Character {
+  return {
+    id: id ?? crypto.randomUUID(),
+    name: "",
+    description: "",
+    shortDescription: "",
+    voiceDescription: "",
+    referenceImage: null,
+    views: null,
+    status: "draft",
+    phase: "designing",
+    costumes: [],
+  };
+}
+
+export function createCostume(id?: string): CharacterCostume {
+  return {
+    id: id ?? crypto.randomUUID(),
+    description: "",
+    views: null,
+    status: "draft",
+  };
+}
+
+export function createInitialCharacters(): Character[] {
+  return [createCharacter("character-1")];
+}
+
+function hashHue(input: string): number {
+  let hash = 0;
+  for (let i = 0; i < input.length; i += 1) {
+    hash = (hash * 31 + input.charCodeAt(i)) % 360;
+  }
+  return hash;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
+function buildViewSvg(options: {
+  name: string;
+  lookLine: string;
+  view: "Front" | "Side" | "Back";
+  attempt: number;
+  clothesLabel: string;
+  clothesColor: string;
+  clothesColorDark: string;
+}): string {
+  const hue = (hashHue(`${options.name}:${options.view}:${options.attempt}`) +
+    options.attempt * 17) %
+    360;
+  const label = options.name.trim() || "Character";
+  const blurb = options.lookLine.slice(0, 72);
+
+  const svg = `
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="640" viewBox="0 0 480 640">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="hsl(${hue} 18% 88%)"/>
+      <stop offset="100%" stop-color="hsl(${(hue + 30) % 360} 12% 80%)"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="640" fill="url(#bg)"/>
+  <rect x="36" y="36" width="408" height="568" rx="28" fill="hsla(0,0%,100%,0.55)" stroke="hsla(220,20%,30%,0.12)"/>
+  <circle cx="240" cy="168" r="54" fill="hsl(${hue} 22% 48%)"/>
+  <rect x="${options.view === "Side" ? 210 : 168}" y="230" width="${options.view === "Side" ? 60 : 144}" height="210" rx="28" fill="${options.clothesColor}"/>
+  <rect x="150" y="440" width="70" height="120" rx="18" fill="${options.clothesColorDark}"/>
+  <rect x="260" y="440" width="70" height="120" rx="18" fill="${options.clothesColorDark}"/>
+  <text x="240" y="84" text-anchor="middle" font-family="Georgia, serif" font-size="28" fill="hsl(220 25% 22%)">${options.view}</text>
+  <text x="240" y="540" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="600" fill="hsl(220 25% 20%)">${escapeXml(label)}</text>
+  <text x="240" y="568" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="hsl(220 12% 36%)">${escapeXml(options.clothesLabel)}</text>
+  <text x="240" y="592" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="hsl(220 12% 40%)">${escapeXml(blurb)}</text>
+</svg>`.trim();
+
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+/** Base character always wears plain medium-gray clothes. */
+export async function generateCharacterViews(
+  character: Character,
+  attempt = 1
+): Promise<CharacterViews> {
+  await generationDelay(900 + attempt * 120);
+  const lookLine =
+    character.description.trim() || "No look notes yet";
+
+  return {
+    front: buildViewSvg({
+      name: character.name,
+      lookLine,
+      view: "Front",
+      attempt,
+      clothesLabel: "Base · medium gray clothes",
+      clothesColor: "#8a8a8a",
+      clothesColorDark: "#6e6e6e",
+    }),
+    side: buildViewSvg({
+      name: character.name,
+      lookLine,
+      view: "Side",
+      attempt,
+      clothesLabel: "Base · medium gray clothes",
+      clothesColor: "#8a8a8a",
+      clothesColorDark: "#6e6e6e",
+    }),
+    back: buildViewSvg({
+      name: character.name,
+      lookLine,
+      view: "Back",
+      attempt,
+      clothesLabel: "Base · medium gray clothes",
+      clothesColor: "#8a8a8a",
+      clothesColorDark: "#6e6e6e",
+    }),
+  };
+}
+
+/** Costume generation uses the accepted base views as input context. */
+export async function generateCostumeViews(
+  character: Character,
+  costume: CharacterCostume,
+  attempt = 1
+): Promise<CharacterViews> {
+  await generationDelay(900 + attempt * 120);
+  const hue = hashHue(costume.description || costume.id);
+  const clothesColor = `hsl(${hue} 42% 46%)`;
+  const clothesColorDark = `hsl(${hue} 38% 34%)`;
+  const lookLine = costume.description.trim() || "Costume";
+  const baseNote = character.views?.front
+    ? "Base gray reference passed in"
+    : "No base reference";
+
+  return {
+    front: buildViewSvg({
+      name: character.name,
+      lookLine: `${lookLine} · ${baseNote}`,
+      view: "Front",
+      attempt,
+      clothesLabel: "Costume",
+      clothesColor,
+      clothesColorDark,
+    }),
+    side: buildViewSvg({
+      name: character.name,
+      lookLine: `${lookLine} · ${baseNote}`,
+      view: "Side",
+      attempt,
+      clothesLabel: "Costume",
+      clothesColor,
+      clothesColorDark,
+    }),
+    back: buildViewSvg({
+      name: character.name,
+      lookLine: `${lookLine} · ${baseNote}`,
+      view: "Back",
+      attempt,
+      clothesLabel: "Costume",
+      clothesColor,
+      clothesColorDark,
+    }),
+  };
+}
+
+export function acceptedCostumes(character: Character): CharacterCostume[] {
+  return character.costumes.filter(
+    (costume) => costume.status === "accepted" && costume.views
+  );
+}

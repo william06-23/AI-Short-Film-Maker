@@ -1,0 +1,189 @@
+import type { Character, Scene, SceneClip } from "@/lib/types";
+import { generationDelay } from "@/lib/test-mode";
+
+const CLIP_DURATION_SEC = 5;
+
+function escapeXml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
+function hashHue(input: string): number {
+  let hash = 0;
+  for (let i = 0; i < input.length; i += 1) {
+    hash = (hash * 31 + input.charCodeAt(i)) % 360;
+  }
+  return hash;
+}
+
+function splitSceneParts(description: string, title: string): string[] {
+  const cleaned = description.replace(/\s+/g, " ").trim();
+
+  if (!cleaned) {
+    return [
+      `Open on ${title || "the location"} with a clear wide shot.`,
+      "Bring the cast into frame and set the mood.",
+      "Show a detail that matters for what happens next.",
+      "Move the action forward in one clear step.",
+      "End the scene on a reaction or hold on the space.",
+    ];
+  }
+
+  const sentences = cleaned
+    .split(/(?<=[.!?])\s+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  const chunks: string[] = [];
+  for (const sentence of sentences) {
+    if (sentence.length <= 110) {
+      chunks.push(sentence);
+      continue;
+    }
+    const pieces = sentence.split(/,\s+/);
+    let buffer = "";
+    for (const piece of pieces) {
+      const next = buffer ? `${buffer}, ${piece}` : piece;
+      if (next.length > 110 && buffer) {
+        chunks.push(buffer);
+        buffer = piece;
+      } else {
+        buffer = next;
+      }
+    }
+    if (buffer) chunks.push(buffer);
+  }
+
+  while (chunks.length < 8) {
+    const seed = chunks[chunks.length % Math.max(chunks.length, 1)] ?? cleaned;
+    chunks.push(`${seed} — same moment from another camera angle.`);
+  }
+
+  if (chunks.length > 16) return chunks.slice(0, 16);
+  return chunks;
+}
+
+export function buildStoryboardForScene(
+  scene: Scene,
+  characters: Character[]
+): SceneClip[] {
+  const cast = characters.filter((character) =>
+    scene.cast.some((entry) => entry.characterId === character.id)
+  );
+  const castNames = cast.map((character) => {
+    const entry = scene.cast.find((item) => item.characterId === character.id);
+    const costume = character.costumes.find(
+      (item) => item.id === entry?.costumeId && item.status === "accepted"
+    );
+    return costume
+      ? `${character.name} (${costume.description.slice(0, 28) || "costume"})`
+      : `${character.name} (base gray)`;
+  });
+
+  const castLine =
+    castNames.length > 0
+      ? `Cast in frame: ${castNames.join(", ")}.`
+      : "No cast tagged — generate from the scene description alone.";
+
+  const parts = splitSceneParts(scene.description, scene.title);
+
+  return parts.map((part, index) => {
+    const prompt = [
+      `Scene: ${scene.title.trim() || "Untitled scene"}`,
+      castLine,
+      `Clip ${index + 1}/${parts.length} (~${CLIP_DURATION_SEC}s): ${part}`,
+      "Do not include spoken dialogue yet — lines are added in the audio step.",
+    ].join("\n");
+
+    return {
+      id: `${scene.id}-clip-${index + 1}`,
+      sceneId: scene.id,
+      order: index,
+      prompt,
+      durationSec: CLIP_DURATION_SEC,
+      trimStartSec: 0,
+      trimEndSec: CLIP_DURATION_SEC,
+      status: "suggested" as const,
+      mediaUrl: null,
+      characterIds: scene.cast.map((entry) => entry.characterId),
+    };
+  });
+}
+
+export function createClipPoster(
+  clip: SceneClip,
+  sceneTitle: string,
+  attempt = 1
+): string {
+  const hue = (hashHue(`${clip.id}:${attempt}`) + attempt * 23) % 360;
+  const title = sceneTitle.trim() || "Scene";
+  const promptLine = clip.prompt.split("\n").at(-2) ?? clip.prompt;
+
+  const svg = `
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="hsl(${hue} 32% 78%)"/>
+      <stop offset="100%" stop-color="hsl(${(hue + 50) % 360} 28% 58%)"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#g)"/>
+  <rect x="24" y="24" width="592" height="312" rx="18" fill="hsla(0,0%,100%,0.28)" stroke="hsla(220,20%,20%,0.12)"/>
+  <text x="48" y="78" font-family="ui-sans-serif, system-ui, sans-serif" font-size="18" fill="hsl(220 25% 20%)">Clip ${clip.order + 1}</text>
+  <text x="48" y="118" font-family="Georgia, serif" font-size="28" fill="hsl(220 25% 16%)">${escapeXml(title)}</text>
+  <foreignObject x="48" y="150" width="544" height="140">
+    <div xmlns="http://www.w3.org/1999/xhtml" style="font-family:ui-sans-serif,system-ui,sans-serif;font-size:16px;line-height:1.45;color:hsl(220 16% 28%)">
+      ${escapeXml(promptLine.slice(0, 180))}
+    </div>
+  </foreignObject>
+  <text x="48" y="318" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" fill="hsl(220 12% 34%)">Sample frame · ${clip.durationSec}s</text>
+</svg>`.trim();
+
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+export async function generateClipMedia(
+  clip: SceneClip,
+  sceneTitle: string,
+  attempt = 1
+): Promise<string> {
+  await generationDelay(700 + attempt * 90);
+  return createClipPoster(clip, sceneTitle, attempt);
+}
+
+export function keptDurationSec(clip: SceneClip): number {
+  return Math.max(0.1, clip.trimEndSec - clip.trimStartSec);
+}
+
+export function timelineClipsForScene(
+  clips: SceneClip[],
+  sceneId: string
+): SceneClip[] {
+  return clips
+    .filter(
+      (clip) =>
+        clip.sceneId === sceneId &&
+        clip.mediaUrl &&
+        (clip.status === "generated" || clip.status === "accepted")
+    )
+    .sort((a, b) => a.order - b.order);
+}
+
+export function reorderClips(
+  clips: SceneClip[],
+  fromId: string,
+  toId: string
+): SceneClip[] {
+  const sorted = [...clips].sort((a, b) => a.order - b.order);
+  const fromIndex = sorted.findIndex((clip) => clip.id === fromId);
+  const toIndex = sorted.findIndex((clip) => clip.id === toId);
+  if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return clips;
+
+  const [moved] = sorted.splice(fromIndex, 1);
+  sorted.splice(toIndex, 0, moved);
+  return sorted.map((clip, index) => ({ ...clip, order: index }));
+}
