@@ -35,7 +35,7 @@ If `FAL_KEY` is missing, the app falls back to sample stand-ins (same as Test mo
 
 Generate APIs only accept inline `data:` media (no arbitrary remote URLs forwarded to fal), and are rate-limited.
 
-**Auth / keys:** Paid fal calls require the access password (`SHORTSTAGE_ACCESS_PASSWORD`, unlocks host `FAL_KEY`) **or** the visitor’s own fal key in the top-right panel (session-only). Never commit passwords or API keys.
+**Auth / keys:** Prefer the visitor’s own fal key (BYOK) in the top-right panel (session-only). The access password (`SHORTSTAGE_ACCESS_PASSWORD`) unlocks host `FAL_KEY` with a **strict hourly quota** (per IP + global) so a shared password cannot drain fal spend. Failed passwords are capped at 5/hour/IP. Never commit passwords or API keys.
 
 ## Where media is stored
 

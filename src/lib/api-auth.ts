@@ -26,6 +26,11 @@ export const PASSWORD_HEADER = "x-shortstage-password";
 const PASSWORD_FAIL_LIMIT = 5;
 const PASSWORD_FAIL_WINDOW_MS = 60 * 60 * 1000;
 
+/** Shared-password host spend: tight caps so one password cannot drain fal. */
+const HOST_SPEND_IP_LIMIT = 8;
+const HOST_SPEND_GLOBAL_LIMIT = 24;
+const HOST_SPEND_WINDOW_MS = 60 * 60 * 1000;
+
 function looksLikeFalKey(value: string): boolean {
   return /^fal[_-][A-Za-z0-9:_-]{16,}$/.test(value);
 }
@@ -56,19 +61,11 @@ function rejectBadPassword(request: Request): FalAuthFail {
     clientIp(request),
     "password-fail",
     PASSWORD_FAIL_LIMIT,
-    PASSWORD_FAIL_WINDOW_MS
+    PASSWORD_FAIL_WINDOW_MS,
+    "Too many failed password attempts. Try again in an hour."
   );
   if (limited) {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        {
-          error: "rate_limited",
-          message: "Too many failed password attempts. Try again in an hour.",
-        },
-        { status: 429 }
-      ),
-    };
+    return { ok: false, response: limited };
   }
   return {
     ok: false,
@@ -84,8 +81,32 @@ function rejectBadPassword(request: Request): FalAuthFail {
 }
 
 /**
+ * Shared password unlocks host FAL_KEY — cap spend per IP and globally so
+ * anyone who learns the password cannot burn unbounded fal quota.
+ */
+function enforceHostSpendQuota(request: Request): NextResponse | null {
+  const ip = clientIp(request);
+  const perIp = rateLimit(
+    ip,
+    "host-fal-spend-ip",
+    HOST_SPEND_IP_LIMIT,
+    HOST_SPEND_WINDOW_MS,
+    "Host fal quota for this network is used up for the hour. Use your own fal key, or wait."
+  );
+  if (perIp) return perIp;
+
+  return rateLimit(
+    "all",
+    "host-fal-spend-global",
+    HOST_SPEND_GLOBAL_LIMIT,
+    HOST_SPEND_WINDOW_MS,
+    "Shared host fal quota is used up for the hour. Paste your own fal key to keep generating."
+  );
+}
+
+/**
  * Paid fal work requires either:
- * - the access password (uses host FAL_KEY), or
+ * - the access password (uses host FAL_KEY, strictly quota-capped), or
  * - the visitor's own fal key via x-fal-key (BYOK; never logged).
  */
 export async function requireFalAccess(
@@ -130,10 +151,17 @@ export async function requireFalAccess(
     };
   }
 
+  const spendGate = enforceHostSpendQuota(request);
+  if (spendGate) {
+    return { ok: false, response: spendGate };
+  }
+
+  const ip = clientIp(request);
   return {
     ok: true,
     client: createFal(hostKey),
-    rateKey: `password:${fingerprint(password)}`,
+    // Include IP so shared-password callers do not share one minute-bucket forever.
+    rateKey: `host:${ip}:${fingerprint(password)}`,
     source: "host",
   };
 }
@@ -141,15 +169,24 @@ export async function requireFalAccess(
 /** Lipsync / localize still need password or BYOK so they are not open. */
 export async function requireCallerGate(
   request: Request
-): Promise<{ ok: true; rateKey: string } | FalAuthFail> {
+): Promise<{ ok: true; rateKey: string; source: "host" | "byok" } | FalAuthFail> {
   const byok = readByok(request);
   if (byok && looksLikeFalKey(byok)) {
-    return { ok: true, rateKey: `byok:${fingerprint(byok)}` };
+    return {
+      ok: true,
+      rateKey: `byok:${fingerprint(byok)}`,
+      source: "byok",
+    };
   }
 
   const password = readPassword(request);
   if (passwordMatches(password)) {
-    return { ok: true, rateKey: `password:${fingerprint(password)}` };
+    const ip = clientIp(request);
+    return {
+      ok: true,
+      rateKey: `host:${ip}:${fingerprint(password)}`,
+      source: "host",
+    };
   }
 
   return rejectBadPassword(request);

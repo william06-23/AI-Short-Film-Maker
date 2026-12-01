@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 
 import { requireFalAccess } from "@/lib/api-auth";
-import { clampText, rateLimit } from "@/lib/api-guard";
+import {
+  assertBodySize,
+  clampText,
+  MAX_JSON_BODY_BYTES,
+  rateLimit,
+} from "@/lib/api-guard";
 import {
   FAL_MODELS,
   falSubscribe,
@@ -26,6 +31,9 @@ function pickVoice(voiceDescription: string, explicit?: string): string {
 
 export async function POST(request: Request) {
   try {
+    const tooBig = assertBodySize(request, MAX_JSON_BODY_BYTES);
+    if (tooBig) return tooBig;
+
     const auth = await requireFalAccess(request);
     if (!auth.ok) return auth.response;
 

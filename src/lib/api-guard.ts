@@ -8,12 +8,19 @@ const buckets = new Map<string, Bucket>();
 
 const DEFAULT_WINDOW_MS = 60_000;
 
+/** Default max JSON body for generate routes (bytes). */
+export const MAX_JSON_BODY_BYTES = 2 * 1024 * 1024;
+
+/** Larger cap when routes accept inline data: images (character / lipsync). */
+export const MAX_MEDIA_JSON_BODY_BYTES = 20 * 1024 * 1024;
+
 /** Best-effort in-memory rate limit. */
 export function rateLimit(
   rateKey: string,
   route: string,
   limit: number,
-  windowMs = DEFAULT_WINDOW_MS
+  windowMs = DEFAULT_WINDOW_MS,
+  message = "Too many requests. Wait and try again."
 ): NextResponse | null {
   const bucketKey = `${route}:${rateKey}`;
   const now = Date.now();
@@ -29,7 +36,7 @@ export function rateLimit(
     return NextResponse.json(
       {
         error: "rate_limited",
-        message: "Too many requests. Wait and try again.",
+        message,
       },
       { status: 429 }
     );
@@ -43,6 +50,29 @@ export function clientIp(request: Request): string {
     request.headers.get("x-real-ip")?.trim() ||
     "local"
   );
+}
+
+/** Reject oversized bodies before JSON parse. */
+export function assertBodySize(
+  request: Request,
+  maxBytes: number
+): NextResponse | null {
+  const raw = request.headers.get("content-length");
+  if (!raw) return null;
+  const length = Number(raw);
+  if (!Number.isFinite(length) || length < 0) {
+    return NextResponse.json(
+      { error: "bad_request", message: "Invalid Content-Length." },
+      { status: 400 }
+    );
+  }
+  if (length > maxBytes) {
+    return NextResponse.json(
+      { error: "payload_too_large", message: "Request body is too large." },
+      { status: 413 }
+    );
+  }
+  return null;
 }
 
 export function clampText(

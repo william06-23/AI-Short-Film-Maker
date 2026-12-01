@@ -15,7 +15,8 @@ export function FalKeyPanel() {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [falKey, setFalKey] = useState("");
-  const [mode, setMode] = useState<"password" | "byok">("password");
+  // Prefer BYOK so host fal spend stays the limited shared path.
+  const [mode, setMode] = useState<"password" | "byok">("byok");
 
   useEffect(() => {
     const storedKey = getVisitorFalKey();
@@ -24,6 +25,7 @@ export function FalKeyPanel() {
     setPassword(storedPassword);
     if (storedKey) setMode("byok");
     else if (storedPassword) setMode("password");
+    else setMode("byok");
   }, []);
 
   const ready =
@@ -40,25 +42,17 @@ export function FalKeyPanel() {
         {ready
           ? mode === "byok"
             ? "Using your fal key"
-            : "Host key unlocked"
+            : "Host key (limited)"
           : "Unlock generate"}
       </Button>
       {open && (
         <div className="absolute top-full right-0 z-40 mt-2 w-80 rounded-xl border border-border/80 bg-card p-3 shadow-lg">
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            Use the access password to spend the host fal key, or paste your own
-            fal.ai key. Both stay in this browser session only.
+            Prefer your own fal.ai key (unlimited for you). The access password
+            unlocks a shared host key with a tight hourly quota.
           </p>
 
           <div className="mt-2 flex gap-1">
-            <Button
-              type="button"
-              size="xs"
-              variant={mode === "password" ? "default" : "outline"}
-              onClick={() => setMode("password")}
-            >
-              Access password
-            </Button>
             <Button
               type="button"
               size="xs"
@@ -66,6 +60,14 @@ export function FalKeyPanel() {
               onClick={() => setMode("byok")}
             >
               My fal key
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant={mode === "password" ? "default" : "outline"}
+              onClick={() => setMode("password")}
+            >
+              Access password
             </Button>
           </div>
 

@@ -7,7 +7,12 @@ import { promisify } from "node:util";
 import { NextResponse } from "next/server";
 
 import { requireCallerGate } from "@/lib/api-auth";
-import { assertDataUriOrEmpty, rateLimit } from "@/lib/api-guard";
+import {
+  assertBodySize,
+  assertDataUriOrEmpty,
+  MAX_MEDIA_JSON_BODY_BYTES,
+  rateLimit,
+} from "@/lib/api-guard";
 
 const execFileAsync = promisify(execFile);
 
@@ -48,6 +53,9 @@ async function readVideoUnderDir(
 
 export async function POST(request: Request) {
   try {
+    const tooBig = assertBodySize(request, MAX_MEDIA_JSON_BODY_BYTES);
+    if (tooBig) return tooBig;
+
     const gate = await requireCallerGate(request);
     if (!gate.ok) return gate.response;
 

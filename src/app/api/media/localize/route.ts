@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireCallerGate } from "@/lib/api-auth";
-import { rateLimit } from "@/lib/api-guard";
+import { assertBodySize, MAX_JSON_BODY_BYTES, rateLimit } from "@/lib/api-guard";
 
 const MAX_BYTES = 40 * 1024 * 1024;
 
@@ -20,6 +20,9 @@ function isAllowedHost(hostname: string): boolean {
  */
 export async function POST(request: Request) {
   try {
+    const tooBig = assertBodySize(request, MAX_JSON_BODY_BYTES);
+    if (tooBig) return tooBig;
+
     const gate = await requireCallerGate(request);
     if (!gate.ok) return gate.response;
 

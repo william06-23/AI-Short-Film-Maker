@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 
 import { requireFalAccess } from "@/lib/api-auth";
 import {
+  assertBodySize,
   assertDataUriOrEmpty,
   clampText,
+  MAX_MEDIA_JSON_BODY_BYTES,
   rateLimit,
 } from "@/lib/api-guard";
 import {
@@ -62,6 +64,9 @@ function viewPrompt(opts: {
 
 export async function POST(request: Request) {
   try {
+    const tooBig = assertBodySize(request, MAX_MEDIA_JSON_BODY_BYTES);
+    if (tooBig) return tooBig;
+
     const auth = await requireFalAccess(request);
     if (!auth.ok) return auth.response;
 
