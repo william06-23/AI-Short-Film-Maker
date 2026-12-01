@@ -74,8 +74,9 @@ export async function POST(request: Request) {
 
     const auth = await requireFalAccess(request);
     if (!auth.ok) return auth.response;
+    const { client, rateKey, source: authSource } = auth;
 
-    const limited = rateLimit(auth.rateKey, "character", 4);
+    const limited = rateLimit(rateKey, "character", 4);
     if (limited) return limited;
 
     const body = (await request.json()) as Body;
@@ -111,80 +112,91 @@ export async function POST(request: Request) {
       "baseFrontUrl"
     );
 
-    let referenceUrl: string | null = null;
+    let seedReferenceUrl: string | null = null;
     const source =
       mode === "costume" ? baseFrontUrl || referenceImage : referenceImage;
     if (source) {
-      referenceUrl = await uploadMediaUrl(
-        auth.client,
+      seedReferenceUrl = await uploadMediaUrl(
+        client,
         source,
         mode === "costume" ? "base-front" : "character-ref"
       );
     }
 
-    const views = ["front", "side", "back"] as const;
-    const urls = await Promise.all(
-      views.map(async (view, index) => {
-        const prompt = viewPrompt({
-          mode,
-          name,
-          description,
-          costumeDescription,
-          view,
-        });
-        const seed = attempt * 1000 + index * 17;
-        if (referenceUrl) {
-          const data = await falSubscribe<
-            Record<string, unknown>,
-            { images: FalFile[] }
-          >(auth.client, FAL_MODELS.fluxGeneral, {
-            prompt,
-            image_size: "portrait_4_3",
-            num_images: 1,
-            num_inference_steps: 28,
-            guidance_scale: 3.5,
-            output_format: "jpeg",
-            seed,
-            ip_adapters: [
-              {
-                ...FLUX_IP_ADAPTER,
-                image_url: referenceUrl,
-                scale: FLUX_IP_ADAPTER.scale,
-              },
-            ],
-            use_real_cfg: true,
-          });
-          const url = data.images?.[0]?.url;
-          if (!url) throw new Error("Flux General returned no image");
-          return url;
-        }
+    async function generateView(
+      view: ViewKey,
+      index: number,
+      supportImageUrl: string | null
+    ): Promise<string> {
+      const prompt = viewPrompt({
+        mode,
+        name,
+        description,
+        costumeDescription,
+        view,
+      });
+      const seed = attempt * 1000 + index * 17;
 
+      if (supportImageUrl) {
         const data = await falSubscribe<
           Record<string, unknown>,
           { images: FalFile[] }
-        >(auth.client, FAL_MODELS.fluxDev, {
-          prompt,
+        >(client, FAL_MODELS.fluxGeneral, {
+          prompt:
+            view === "front"
+              ? prompt
+              : `${prompt} Match identity, proportions, hair, and outfit to the provided front-view reference.`,
           image_size: "portrait_4_3",
           num_images: 1,
           num_inference_steps: 28,
           guidance_scale: 3.5,
           output_format: "jpeg",
           seed,
+          ip_adapters: [
+            {
+              ...FLUX_IP_ADAPTER,
+              image_url: supportImageUrl,
+              // Slightly stronger lock for side/back so they stay on-model with front.
+              scale: view === "front" ? FLUX_IP_ADAPTER.scale : 0.85,
+            },
+          ],
+          use_real_cfg: true,
         });
         const url = data.images?.[0]?.url;
-        if (!url) throw new Error("Flux Dev returned no image");
+        if (!url) throw new Error("Flux General returned no image");
         return url;
-      })
-    );
+      }
+
+      const data = await falSubscribe<
+        Record<string, unknown>,
+        { images: FalFile[] }
+      >(client, FAL_MODELS.fluxDev, {
+        prompt,
+        image_size: "portrait_4_3",
+        num_images: 1,
+        num_inference_steps: 28,
+        guidance_scale: 3.5,
+        output_format: "jpeg",
+        seed,
+      });
+      const url = data.images?.[0]?.url;
+      if (!url) throw new Error("Flux Dev returned no image");
+      return url;
+    }
+
+    // Front first, then side/back with the new front as IP-Adapter support.
+    const front = await generateView("front", 0, seedReferenceUrl);
+    const [side, back] = await Promise.all([
+      generateView("side", 1, front),
+      generateView("back", 2, front),
+    ]);
 
     return NextResponse.json({
-      provider: referenceUrl ? FAL_MODELS.fluxGeneral : FAL_MODELS.fluxDev,
-      authSource: auth.source,
-      views: {
-        front: urls[0],
-        side: urls[1],
-        back: urls[2],
-      },
+      provider: seedReferenceUrl
+        ? FAL_MODELS.fluxGeneral
+        : FAL_MODELS.fluxDev,
+      authSource,
+      views: { front, side, back },
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Generation failed";
