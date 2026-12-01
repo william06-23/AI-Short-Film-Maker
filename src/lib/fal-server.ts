@@ -1,6 +1,6 @@
 import "server-only";
 
-import { fal } from "@fal-ai/client";
+import { createFalClient, type FalClient } from "@fal-ai/client";
 
 export const FAL_MODELS = {
   fluxDev: "fal-ai/flux/dev",
@@ -19,25 +19,9 @@ export const FLUX_IP_ADAPTER = {
 /** Max bytes accepted for a single client-supplied data URI upload. */
 export const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 
-let configured = false;
-
-export function getFalKey(): string | null {
+export function getHostFalKey(): string | null {
   const key = process.env.FAL_KEY?.trim();
   return key ? key : null;
-}
-
-export function ensureFalConfigured(): string {
-  const key = getFalKey();
-  if (!key) {
-    throw new Error(
-      "FAL_KEY is not set. Add it to .env.local (gitignored) or bind it as an app secret."
-    );
-  }
-  if (!configured) {
-    fal.config({ credentials: key });
-    configured = true;
-  }
-  return key;
 }
 
 export type FalFile = {
@@ -49,12 +33,16 @@ export type FalFile = {
   height?: number;
 };
 
+export function createFal(credentials: string): FalClient {
+  return createFalClient({ credentials });
+}
+
 export async function falSubscribe<TInput extends Record<string, unknown>, TOut>(
+  client: FalClient,
   modelId: string,
   input: TInput
 ): Promise<TOut> {
-  ensureFalConfigured();
-  const result = await fal.subscribe(modelId, {
+  const result = await client.subscribe(modelId, {
     input,
     logs: false,
   });
@@ -66,11 +54,10 @@ export async function falSubscribe<TInput extends Record<string, unknown>, TOut>
  * Never forward arbitrary remote URLs into fal (SSRF / cost abuse).
  */
 export async function uploadMediaUrl(
+  client: FalClient,
   mediaUrl: string,
   fileName: string
 ): Promise<string> {
-  ensureFalConfigured();
-
   if (!mediaUrl.startsWith("data:")) {
     throw new Error(
       "Only inline data: media is accepted. Remote URLs cannot be forwarded to fal."
@@ -98,7 +85,7 @@ export async function uploadMediaUrl(
         fileName.endsWith(".svg") ? fileName : `${fileName}.svg`,
         { type: "image/svg+xml" }
       );
-      return fal.storage.upload(file);
+      return client.storage.upload(file);
     }
     throw new Error("Unsupported data URI");
   }
@@ -136,5 +123,5 @@ export async function uploadMediaUrl(
                     ? "wav"
                     : "bin";
   const file = new File([bytes], `${fileName}.${ext}`, { type: mime });
-  return fal.storage.upload(file);
+  return client.storage.upload(file);
 }

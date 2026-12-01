@@ -7,19 +7,14 @@ type Bucket = { count: number; resetAt: number };
 const buckets = new Map<string, Bucket>();
 
 const WINDOW_MS = 60_000;
-const DEFAULT_LIMIT = 8;
 
-/** Best-effort in-memory rate limit (per server instance). */
+/** Best-effort in-memory rate limit keyed by authenticated caller / BYOK fingerprint. */
 export function rateLimit(
-  request: Request,
-  key: string,
-  limit = DEFAULT_LIMIT
+  rateKey: string,
+  route: string,
+  limit: number
 ): NextResponse | null {
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip")?.trim() ||
-    "local";
-  const bucketKey = `${key}:${ip}`;
+  const bucketKey = `${route}:${rateKey}`;
   const now = Date.now();
   const existing = buckets.get(bucketKey);
 

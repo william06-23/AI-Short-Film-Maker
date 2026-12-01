@@ -1,4 +1,5 @@
 import type { Character, Scene, SceneClip } from "@/lib/types";
+import { falFetchInit } from "@/lib/fal-client";
 import { mediaToDataUri, stashMedia } from "@/lib/local-media";
 import { isTestModeEnabled, generationDelay } from "@/lib/test-mode";
 
@@ -237,35 +238,38 @@ export async function generateClipMedia(
       ? await mediaToDataUri(firstFrameUrl)
       : null;
 
-    const res = await fetch("/api/generate/clip", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        prompt: clip.prompt,
-        durationSec: clip.durationSec,
-        referenceImageUrls: inlineRefs,
-        firstFrameUrl: inlineFirst,
-        attempt,
-      }),
-    });
+    const res = await fetch(
+      "/api/generate/clip",
+      falFetchInit({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: clip.prompt,
+          durationSec: clip.durationSec,
+          referenceImageUrls: inlineRefs,
+          firstFrameUrl: inlineFirst,
+          attempt,
+        }),
+      })
+    );
     const data = (await res.json()) as {
       mediaUrl?: string;
       error?: string;
       message?: string;
     };
     if (!res.ok || !data.mediaUrl) {
-      if (data.error === "missing_fal_key") {
-        await generationDelay(700 + attempt * 90);
-        return createClipPoster(clip, scene.title, attempt);
-      }
-      throw new Error(data.message || data.error || "Clip generation failed");
+      throw new Error(
+        data.error === "unauthorized"
+          ? "Unlock generate (top right): access password or your own fal key."
+          : data.error === "invalid_byok"
+            ? "That fal API key does not look valid."
+            : data.error === "missing_fal_key"
+              ? "No fal key available. Unlock with the password or paste your own key."
+              : data.message || data.error || "Clip generation failed"
+      );
     }
     return stashMedia(data.mediaUrl);
   } catch (error) {
-    if (error instanceof Error && error.message === "missing_fal_key") {
-      await generationDelay(700 + attempt * 90);
-      return createClipPoster(clip, scene.title, attempt);
-    }
     throw error;
   }
 }

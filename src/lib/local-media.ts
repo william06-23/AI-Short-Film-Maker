@@ -101,11 +101,15 @@ export async function stashMedia(source: string): Promise<string> {
     blob = await res.blob();
   } else if (source.startsWith("https://") || source.startsWith("http://")) {
     // Prefer same-origin proxy so CORS and allowlisting stay server-side.
-    const proxied = await fetch("/api/media/localize", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: source }),
-    });
+    const { falFetchInit } = await import("@/lib/fal-client");
+    const proxied = await fetch(
+      "/api/media/localize",
+      falFetchInit({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: source }),
+      })
+    );
     if (!proxied.ok) {
       // Fall back to direct fetch when proxy rejects non-fal hosts unused in-app.
       const direct = await fetch(source);

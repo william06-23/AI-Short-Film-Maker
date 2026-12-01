@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { NextResponse } from "next/server";
 
+import { requireCallerGate } from "@/lib/api-auth";
 import { assertDataUriOrEmpty, rateLimit } from "@/lib/api-guard";
 
 const execFileAsync = promisify(execFile);
@@ -30,9 +31,27 @@ async function dataUriToFile(url: string, dest: string): Promise<void> {
   await writeFile(dest, buf);
 }
 
+async function readVideoUnderDir(
+  videoPath: string,
+  resultDir: string
+): Promise<Buffer> {
+  const root = await realpath(resultDir);
+  const resolved = await realpath(resolve(videoPath));
+  if (resolved !== root && !resolved.startsWith(`${root}/`)) {
+    throw new Error("SadTalker output path rejected");
+  }
+  if (!resolved.toLowerCase().endsWith(".mp4")) {
+    throw new Error("SadTalker output must be mp4");
+  }
+  return readFile(resolved);
+}
+
 export async function POST(request: Request) {
   try {
-    const limited = rateLimit(request, "lipsync", 6);
+    const gate = await requireCallerGate(request);
+    if (!gate.ok) return gate.response;
+
+    const limited = rateLimit(gate.rateKey, "lipsync", 4);
     if (limited) return limited;
 
     const body = (await request.json()) as Body;
@@ -106,7 +125,7 @@ export async function POST(request: Request) {
       throw new Error("SadTalker wrapper returned no video_path");
     }
 
-    const bytes = await readFile(parsed.video_path);
+    const bytes = await readVideoUnderDir(parsed.video_path, resultDir);
     const lipsyncedMediaUrl = `data:video/mp4;base64,${bytes.toString("base64")}`;
 
     return NextResponse.json({

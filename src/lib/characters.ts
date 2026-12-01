@@ -3,6 +3,7 @@ import type {
   CharacterCostume,
   CharacterViews,
 } from "@/lib/types";
+import { falFetchInit } from "@/lib/fal-client";
 import {
   mediaToDataUriOrNull,
   stashMedia,
@@ -196,19 +197,26 @@ async function stashViews(views: CharacterViews): Promise<CharacterViews> {
 }
 
 async function requestViews(body: Record<string, unknown>): Promise<CharacterViews> {
-  const res = await fetch("/api/generate/character", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const res = await fetch(
+    "/api/generate/character",
+    falFetchInit({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
+  );
   const data = (await res.json()) as {
     views?: CharacterViews;
     error?: string;
     message?: string;
   };
   if (!res.ok || !data.views) {
-    if (data.error === "missing_fal_key") {
-      throw new Error("missing_fal_key");
+    if (
+      data.error === "missing_fal_key" ||
+      data.error === "unauthorized" ||
+      data.error === "invalid_byok"
+    ) {
+      throw new Error(data.error);
     }
     throw new Error(data.message || data.error || "Character generation failed");
   }
@@ -233,11 +241,26 @@ export async function generateCharacterViews(
       attempt,
     });
   } catch (error) {
-    if (error instanceof Error && error.message === "missing_fal_key") {
-      return sampleCharacterViews(character, attempt);
+    if (
+      error instanceof Error &&
+      (error.message === "missing_fal_key" ||
+        error.message === "unauthorized" ||
+        error.message === "invalid_byok")
+    ) {
+      throw new Error(authErrorMessage(error.message));
     }
     throw error;
   }
+}
+
+function authErrorMessage(code: string): string {
+  if (code === "unauthorized") {
+    return "Unlock generate (top right): access password or your own fal key.";
+  }
+  if (code === "invalid_byok") {
+    return "That fal API key does not look valid.";
+  }
+  return "No fal key available. Unlock with the password or paste your own key.";
 }
 
 /** Costume generation uses the accepted base views as IP-Adapter input via Flux General. */
@@ -261,8 +284,13 @@ export async function generateCostumeViews(
       attempt,
     });
   } catch (error) {
-    if (error instanceof Error && error.message === "missing_fal_key") {
-      return sampleCostumeViews(character, costume, attempt);
+    if (
+      error instanceof Error &&
+      (error.message === "missing_fal_key" ||
+        error.message === "unauthorized" ||
+        error.message === "invalid_byok")
+    ) {
+      throw new Error(authErrorMessage(error.message));
     }
     throw error;
   }

@@ -35,6 +35,8 @@ If `FAL_KEY` is missing, the app falls back to sample stand-ins (same as Test mo
 
 Generate APIs only accept inline `data:` media (no arbitrary remote URLs forwarded to fal), and are rate-limited.
 
+**Auth / keys:** Paid fal calls require the access password (`SHORTSTAGE_ACCESS_PASSWORD`, unlocks host `FAL_KEY`) **or** the visitor’s own fal key in the top-right panel (session-only). Never commit passwords or API keys.
+
 ## Where media is stored
 
 Fal returns temporary CDN links after generation. Shortstage immediately downloads those results and stores them **in this browser’s IndexedDB** (`local-media:` refs), along with cast/scenes/clips/script. Closing the tab keeps your project on that device/browser; clearing site data removes it. There is no cloud project database yet.

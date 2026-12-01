@@ -1,4 +1,5 @@
 import type { DialogueLine, FilmScript, SceneClip } from "@/lib/types";
+import { falFetchInit } from "@/lib/fal-client";
 import {
   mediaToDataUri,
   mediaToDataUriOrNull,
@@ -137,51 +138,51 @@ export async function runLipsyncAndAudio(
 
   let audioUrl: string;
   try {
-    const ttsRes = await fetch("/api/generate/tts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        text: line.text,
-        voiceDescription,
-      }),
-    });
+    const ttsRes = await fetch(
+      "/api/generate/tts",
+      falFetchInit({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: line.text,
+          voiceDescription,
+        }),
+      })
+    );
     const ttsData = (await ttsRes.json()) as {
       audioUrl?: string;
       error?: string;
       message?: string;
     };
     if (!ttsRes.ok || !ttsData.audioUrl) {
-      if (ttsData.error === "missing_fal_key") {
-        return sampleLipsync(
-          line,
-          originalMediaUrl ?? sourceImageUrl!,
-          voiceDescription
-        );
-      }
-      throw new Error(ttsData.message || ttsData.error || "TTS failed");
+      throw new Error(
+        ttsData.error === "unauthorized"
+          ? "Unlock generate (top right): access password or your own fal key."
+          : ttsData.error === "invalid_byok"
+            ? "That fal API key does not look valid."
+            : ttsData.error === "missing_fal_key"
+              ? "No fal key available. Unlock with the password or paste your own key."
+              : ttsData.message || ttsData.error || "TTS failed"
+      );
     }
     audioUrl = await stashMedia(ttsData.audioUrl);
   } catch (error) {
-    if (error instanceof Error && error.message.includes("missing_fal_key")) {
-      return sampleLipsync(
-        line,
-        originalMediaUrl ?? sourceImageUrl!,
-        voiceDescription
-      );
-    }
     throw error;
   }
 
   const face = sourceImageUrl ?? originalMediaUrl;
-  const lipsyncRes = await fetch("/api/generate/lipsync", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      sourceImageUrl: face ? await mediaToDataUri(face) : null,
-      audioUrl: await mediaToDataUri(audioUrl),
-      fallbackMediaUrl: await mediaToDataUriOrNull(originalMediaUrl),
-    }),
-  });
+  const lipsyncRes = await fetch(
+    "/api/generate/lipsync",
+    falFetchInit({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sourceImageUrl: face ? await mediaToDataUri(face) : null,
+        audioUrl: await mediaToDataUri(audioUrl),
+        fallbackMediaUrl: await mediaToDataUriOrNull(originalMediaUrl),
+      }),
+    })
+  );
   const lipsyncData = (await lipsyncRes.json()) as {
     lipsyncedMediaUrl?: string;
     error?: string;

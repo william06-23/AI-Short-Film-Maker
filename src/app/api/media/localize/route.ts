@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { requireCallerGate } from "@/lib/api-auth";
 import { rateLimit } from "@/lib/api-guard";
 
 const MAX_BYTES = 40 * 1024 * 1024;
@@ -15,11 +16,14 @@ function isAllowedHost(hostname: string): boolean {
 
 /**
  * Download a fal CDN result so the browser can stash it in IndexedDB.
- * Does not forward URLs into model jobs — only allowlisted fal hosts.
+ * Gated like generate routes — not an open proxy.
  */
 export async function POST(request: Request) {
   try {
-    const limited = rateLimit(request, "localize", 30);
+    const gate = await requireCallerGate(request);
+    if (!gate.ok) return gate.response;
+
+    const limited = rateLimit(gate.rateKey, "localize", 20);
     if (limited) return limited;
 
     const body = (await request.json()) as { url?: string };

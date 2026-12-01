@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { requireFalAccess } from "@/lib/api-auth";
 import {
   assertDataUriOrEmpty,
   clampText,
@@ -9,7 +10,6 @@ import {
   FAL_MODELS,
   FLUX_IP_ADAPTER,
   falSubscribe,
-  getFalKey,
   uploadMediaUrl,
   type FalFile,
 } from "@/lib/fal-server";
@@ -60,69 +60,13 @@ function viewPrompt(opts: {
   ].join(" ");
 }
 
-async function generateOneView(opts: {
-  prompt: string;
-  referenceUrl: string | null;
-  seed: number;
-}): Promise<string> {
-  if (opts.referenceUrl) {
-    const data = await falSubscribe<
-      Record<string, unknown>,
-      { images: FalFile[] }
-    >(FAL_MODELS.fluxGeneral, {
-      prompt: opts.prompt,
-      image_size: "portrait_4_3",
-      num_images: 1,
-      num_inference_steps: 28,
-      guidance_scale: 3.5,
-      output_format: "jpeg",
-      seed: opts.seed,
-      ip_adapters: [
-        {
-          ...FLUX_IP_ADAPTER,
-          image_url: opts.referenceUrl,
-          scale: FLUX_IP_ADAPTER.scale,
-        },
-      ],
-      use_real_cfg: true,
-    });
-    const url = data.images?.[0]?.url;
-    if (!url) throw new Error("Flux General returned no image");
-    return url;
-  }
-
-  const data = await falSubscribe<
-    Record<string, unknown>,
-    { images: FalFile[] }
-  >(FAL_MODELS.fluxDev, {
-    prompt: opts.prompt,
-    image_size: "portrait_4_3",
-    num_images: 1,
-    num_inference_steps: 28,
-    guidance_scale: 3.5,
-    output_format: "jpeg",
-    seed: opts.seed,
-  });
-  const url = data.images?.[0]?.url;
-  if (!url) throw new Error("Flux Dev returned no image");
-  return url;
-}
-
 export async function POST(request: Request) {
   try {
-    const limited = rateLimit(request, "character", 6);
-    if (limited) return limited;
+    const auth = await requireFalAccess(request);
+    if (!auth.ok) return auth.response;
 
-    if (!getFalKey()) {
-      return NextResponse.json(
-        {
-          error: "missing_fal_key",
-          message:
-            "FAL_KEY is not configured on the server. Use Test mode or set .env.local.",
-        },
-        { status: 503 }
-      );
-    }
+    const limited = rateLimit(auth.rateKey, "character", 4);
+    if (limited) return limited;
 
     const body = (await request.json()) as Body;
     const name = clampText(body.name, 120, "name");
@@ -158,9 +102,11 @@ export async function POST(request: Request) {
     );
 
     let referenceUrl: string | null = null;
-    const source = mode === "costume" ? baseFrontUrl || referenceImage : referenceImage;
+    const source =
+      mode === "costume" ? baseFrontUrl || referenceImage : referenceImage;
     if (source) {
       referenceUrl = await uploadMediaUrl(
+        auth.client,
         source,
         mode === "costume" ? "base-front" : "character-ref"
       );
@@ -168,23 +114,62 @@ export async function POST(request: Request) {
 
     const views = ["front", "side", "back"] as const;
     const urls = await Promise.all(
-      views.map((view, index) =>
-        generateOneView({
-          prompt: viewPrompt({
-            mode,
-            name,
-            description,
-            costumeDescription,
-            view,
-          }),
-          referenceUrl,
-          seed: attempt * 1000 + index * 17,
-        })
-      )
+      views.map(async (view, index) => {
+        const prompt = viewPrompt({
+          mode,
+          name,
+          description,
+          costumeDescription,
+          view,
+        });
+        const seed = attempt * 1000 + index * 17;
+        if (referenceUrl) {
+          const data = await falSubscribe<
+            Record<string, unknown>,
+            { images: FalFile[] }
+          >(auth.client, FAL_MODELS.fluxGeneral, {
+            prompt,
+            image_size: "portrait_4_3",
+            num_images: 1,
+            num_inference_steps: 28,
+            guidance_scale: 3.5,
+            output_format: "jpeg",
+            seed,
+            ip_adapters: [
+              {
+                ...FLUX_IP_ADAPTER,
+                image_url: referenceUrl,
+                scale: FLUX_IP_ADAPTER.scale,
+              },
+            ],
+            use_real_cfg: true,
+          });
+          const url = data.images?.[0]?.url;
+          if (!url) throw new Error("Flux General returned no image");
+          return url;
+        }
+
+        const data = await falSubscribe<
+          Record<string, unknown>,
+          { images: FalFile[] }
+        >(auth.client, FAL_MODELS.fluxDev, {
+          prompt,
+          image_size: "portrait_4_3",
+          num_images: 1,
+          num_inference_steps: 28,
+          guidance_scale: 3.5,
+          output_format: "jpeg",
+          seed,
+        });
+        const url = data.images?.[0]?.url;
+        if (!url) throw new Error("Flux Dev returned no image");
+        return url;
+      })
     );
 
     return NextResponse.json({
       provider: referenceUrl ? FAL_MODELS.fluxGeneral : FAL_MODELS.fluxDev,
+      authSource: auth.source,
       views: {
         front: urls[0],
         side: urls[1],

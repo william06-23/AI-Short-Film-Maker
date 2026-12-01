@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { AudioStudio } from "@/components/audio-studio";
 import { CharacterDesigner } from "@/components/character-designer";
 import { ExportStudio } from "@/components/export-studio";
+import { FalKeyPanel } from "@/components/fal-key-panel";
 import { PipelineSidebar } from "@/components/pipeline-sidebar";
 import { ProduceStudio } from "@/components/produce-studio";
 import { ScenePlanner } from "@/components/scene-planner";
@@ -177,6 +178,7 @@ export function FilmStudio() {
               Project + media saved in this browser
             </p>
           )}
+          <FalKeyPanel />
           <TestModeToggle
             enabled={testMode}
             onChange={(enabled) => {

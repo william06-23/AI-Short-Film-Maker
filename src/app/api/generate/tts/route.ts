@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 
+import { requireFalAccess } from "@/lib/api-auth";
 import { clampText, rateLimit } from "@/lib/api-guard";
 import {
   FAL_MODELS,
   falSubscribe,
-  getFalKey,
   type FalFile,
 } from "@/lib/fal-server";
 
@@ -26,19 +26,11 @@ function pickVoice(voiceDescription: string, explicit?: string): string {
 
 export async function POST(request: Request) {
   try {
-    const limited = rateLimit(request, "tts", 12);
-    if (limited) return limited;
+    const auth = await requireFalAccess(request);
+    if (!auth.ok) return auth.response;
 
-    if (!getFalKey()) {
-      return NextResponse.json(
-        {
-          error: "missing_fal_key",
-          message:
-            "FAL_KEY is not configured on the server. Use Test mode or set .env.local.",
-        },
-        { status: 503 }
-      );
-    }
+    const limited = rateLimit(auth.rateKey, "tts", 8);
+    if (limited) return limited;
 
     const body = (await request.json()) as Body;
     const text = clampText(body.text, 5000, "text");
@@ -54,7 +46,7 @@ export async function POST(request: Request) {
     const data = await falSubscribe<
       Record<string, unknown>,
       { audio: FalFile }
-    >(FAL_MODELS.elevenLabsV4, {
+    >(auth.client, FAL_MODELS.elevenLabsV4, {
       text,
       voice,
       stability: 0.5,
@@ -72,6 +64,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       provider: FAL_MODELS.elevenLabsV4,
       model_id: "eleven_v4",
+      authSource: auth.source,
       voice,
       audioUrl,
     });

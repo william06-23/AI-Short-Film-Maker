@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { requireFalAccess } from "@/lib/api-auth";
 import {
   assertDataUriOrEmpty,
   clampText,
@@ -8,7 +9,6 @@ import {
 import {
   FAL_MODELS,
   falSubscribe,
-  getFalKey,
   uploadMediaUrl,
   type FalFile,
 } from "@/lib/fal-server";
@@ -22,19 +22,11 @@ type Body = {
 
 export async function POST(request: Request) {
   try {
-    const limited = rateLimit(request, "clip", 4);
-    if (limited) return limited;
+    const auth = await requireFalAccess(request);
+    if (!auth.ok) return auth.response;
 
-    if (!getFalKey()) {
-      return NextResponse.json(
-        {
-          error: "missing_fal_key",
-          message:
-            "FAL_KEY is not configured on the server. Use Test mode or set .env.local.",
-        },
-        { status: 503 }
-      );
-    }
+    const limited = rateLimit(auth.rateKey, "clip", 2);
+    if (limited) return limited;
 
     const body = (await request.json()) as Body;
     const prompt = clampText(body.prompt, 8000, "prompt");
@@ -57,12 +49,14 @@ export async function POST(request: Request) {
     );
 
     const reference_image_urls = await Promise.all(
-      rawRefs.map((url, index) => uploadMediaUrl(url!, `ref-${index + 1}`))
+      rawRefs.map((url, index) =>
+        uploadMediaUrl(auth.client, url!, `ref-${index + 1}`)
+      )
     );
 
     let image_url: string | undefined;
     if (firstFrame) {
-      image_url = await uploadMediaUrl(firstFrame, "first-frame");
+      image_url = await uploadMediaUrl(auth.client, firstFrame, "first-frame");
     }
 
     const refLines =
@@ -80,7 +74,7 @@ export async function POST(request: Request) {
     const data = await falSubscribe<
       Record<string, unknown>,
       { video: FalFile; seed?: number }
-    >(FAL_MODELS.minimaxRef2Video, {
+    >(auth.client, FAL_MODELS.minimaxRef2Video, {
       prompt: fullPrompt,
       prompt_expansion_mode: "balanced",
       duration,
@@ -98,6 +92,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       provider: FAL_MODELS.minimaxRef2Video,
+      authSource: auth.source,
       mediaUrl: videoUrl,
       durationSec: duration,
     });
