@@ -252,9 +252,8 @@ export async function generateCharacterViews(
     const generated = await requestViews({
       name: character.name,
       description: character.description,
-      referenceImage: await mediaToDataUriOrNull(
-        character.views?.front ?? character.referenceImage
-      ),
+      // Separate seed photo — not the same as an uploaded front turnaround tile.
+      referenceImage: await mediaToDataUriOrNull(character.referenceImage),
       mode: character.kind === "npc" ? "npc" : "base",
       costumeDescription: character.outfitDescription,
       existingViews: existing,

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Check,
+  ImagePlus,
   LoaderCircle,
   Pencil,
   RotateCcw,
@@ -13,6 +14,7 @@ import {
 
 import { CharacterViewSlot } from "@/components/character-view-slot";
 import { CharacterViewTile } from "@/components/character-view-tile";
+import { useImageLightbox } from "@/components/image-lightbox";
 import { VersionPager } from "@/components/version-pager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,6 +66,8 @@ export function CharacterCard({
   onChange,
   onRemove,
 }: CharacterCardProps) {
+  const { openImage } = useImageLightbox();
+  const referenceFileRef = useRef<HTMLInputElement>(null);
   const [attempt, setAttempt] = useState(1);
   const [costumeAttempt, setCostumeAttempt] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +118,6 @@ export function CharacterCard({
         views: next.value,
         viewTakes: next.takes,
         selectedViewTakeId: next.selectedId,
-        referenceImage: next.value.front ?? character.referenceImage,
         status: "preview",
       });
     } catch (error) {
@@ -210,10 +213,9 @@ export function CharacterCard({
         const nextViews = mergeViews(character.views, { [view]: stored });
         onChange(character.id, {
           views: nextViews,
-          referenceImage:
-            view === "front" ? stored : character.referenceImage,
           status:
-            character.status === "accepted" ? "draft" : character.status === "generating"
+            character.status === "accepted" ||
+            character.status === "generating"
               ? "draft"
               : character.status === "preview" || hasAllViews(nextViews)
                 ? "preview"
@@ -225,12 +227,32 @@ export function CharacterCard({
     reader.readAsDataURL(file);
   }
 
+  function handleReferenceUpload(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Reference must be an image file.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      void (async () => {
+        const raw = typeof reader.result === "string" ? reader.result : null;
+        const stored = raw ? await stashMedia(raw) : null;
+        onChange(character.id, {
+          referenceImage: stored,
+          status:
+            character.status === "accepted" ? "draft" : character.status,
+          phase: "designing",
+        });
+      })();
+    };
+    reader.readAsDataURL(file);
+  }
+
   function clearView(view: CharacterViewKey) {
     const nextViews = mergeViews(character.views, { [view]: null });
     onChange(character.id, {
       views: nextViews,
-      referenceImage:
-        view === "front" ? nextViews.front : character.referenceImage,
       status: hasAllViews(nextViews) ? "preview" : "draft",
     });
   }
@@ -759,30 +781,105 @@ export function CharacterCard({
             </label>
           </div>
 
-          <label className="block space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              How they look
-            </span>
-            <Textarea
-              value={character.description}
-              className="min-h-20 py-1.5 text-sm"
-              rows={3}
-              onChange={(event) =>
-                onChange(character.id, {
-                  description: event.target.value,
-                  status:
-                    character.status === "accepted"
-                      ? "draft"
-                      : character.status,
-                })
-              }
-            />
-            <p className="text-[11px] text-muted-foreground">
-              {kind === "npc"
-                ? "Face / body / hair. Clothes go below."
-                : "Face / body / hair. Skip clothes — gray base is generated."}
-            </p>
-          </label>
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_6rem]">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                How they look
+              </span>
+              <Textarea
+                value={character.description}
+                className="min-h-20 py-1.5 text-sm"
+                rows={3}
+                onChange={(event) =>
+                  onChange(character.id, {
+                    description: event.target.value,
+                    status:
+                      character.status === "accepted"
+                        ? "draft"
+                        : character.status,
+                  })
+                }
+              />
+              <p className="text-[11px] text-muted-foreground">
+                {kind === "npc"
+                  ? "Face / body / hair. Clothes go below."
+                  : "Face / body / hair. Skip clothes — gray base is generated."}
+              </p>
+            </label>
+
+            <div className="space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                Reference
+              </span>
+              {character.referenceImage ? (
+                <button
+                  type="button"
+                  title="Click to enlarge"
+                  onClick={() =>
+                    openImage(
+                      character.referenceImage!,
+                      `${character.name || "Character"} reference`
+                    )
+                  }
+                  className="relative flex aspect-square w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/40"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={character.referenceImage}
+                    alt={`${character.name || "Character"} reference`}
+                    className="size-full object-cover"
+                  />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => referenceFileRef.current?.click()}
+                  className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/40 text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted/70"
+                >
+                  <span className="flex flex-col items-center gap-1 px-1 text-center text-[10px] leading-tight">
+                    <ImagePlus className="size-4" />
+                    Optional
+                  </span>
+                </button>
+              )}
+              <input
+                ref={referenceFileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(event) => {
+                  handleReferenceUpload(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+              {character.referenceImage ? (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+                    onClick={() => referenceFileRef.current?.click()}
+                  >
+                    <ImagePlus className="size-3" />
+                    Replace
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+                    onClick={() =>
+                      onChange(character.id, { referenceImage: null })
+                    }
+                  >
+                    <X className="size-3" />
+                    Clear
+                  </button>
+                </div>
+              ) : (
+                <p className="text-[10px] leading-tight text-muted-foreground">
+                  Seed for generate
+                </p>
+              )}
+            </div>
+          </div>
 
           {kind === "npc" ? (
             <label className="block space-y-1">
