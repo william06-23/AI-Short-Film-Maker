@@ -17,7 +17,6 @@ if not exist "package.json" (
   exit /b 1
 )
 
-rem If this folder is a git checkout, pull latest before starting.
 where git >nul 2>nul
 if not errorlevel 1 (
   if exist ".git\" (
@@ -38,7 +37,6 @@ if not exist "node_modules\" (
     exit /b 1
   )
 ) else (
-  rem Keep deps in sync after pulls that change package-lock.json
   call npm install --prefer-offline
 )
 

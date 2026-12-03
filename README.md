@@ -8,14 +8,7 @@ Live app (when published via Cursor): see your Cursor app settings. Local defaul
 
 ### Windows: one-click start
 
-1. Copy `Desktop - Start Shortstage.bat` to your Desktop (rename to `Start Shortstage.bat` if you like).
-2. Double-click it.
-   - Project path: `C:\Users\William\Downloads\AI-Short-Film-Maker`
-   - **First time:** clones there if missing.
-   - **Later:** runs `git pull` to update that folder, then starts the app.
-3. Or double-click `Start Shortstage.bat` inside the project folder — that also pulls before `npm run dev`.
-
-You do **not** need to clone again each time.
+Double-click `Start Shortstage.bat` in the project folder. It uses relative paths (`%~dp0`), runs `git pull` when this folder is a git checkout, installs deps if needed, then starts the app.
 
 ---
 
