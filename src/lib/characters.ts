@@ -1,6 +1,7 @@
 import type {
   Character,
   CharacterCostume,
+  CharacterViewInputs,
   CharacterViewKey,
   CharacterViews,
 } from "@/lib/types";
@@ -229,6 +230,29 @@ async function requestViews(
   return stashPartialViews(data.views);
 }
 
+export function characterLookInputs(character: Character): CharacterViewInputs {
+  return {
+    description: character.description,
+    outfitDescription: character.outfitDescription ?? "",
+    referenceImage: character.referenceImage ?? null,
+  };
+}
+
+/** True when the current look text or reference photo is not what made the shown views. */
+export function lookInputsChanged(character: Character): boolean {
+  const hasViews = Boolean(
+    character.views?.front || character.views?.side || character.views?.back
+  );
+  const saved = character.viewInputs;
+  if (!saved) return hasViews;
+  const current = characterLookInputs(character);
+  return (
+    saved.description !== current.description ||
+    saved.outfitDescription !== current.outfitDescription ||
+    (saved.referenceImage ?? null) !== current.referenceImage
+  );
+}
+
 /** Generate selected turnaround angles. Leads = gray base; NPCs = clothed. */
 export async function generateCharacterViews(
   character: Character,
@@ -246,11 +270,15 @@ export async function generateCharacterViews(
   }
 
   try {
-    const existing: Record<string, string | null> = {
-      front: await mediaToDataUriOrNull(character.views?.front ?? null),
-      side: await mediaToDataUriOrNull(character.views?.side ?? null),
-      back: await mediaToDataUriOrNull(character.views?.back ?? null),
-    };
+    // A changed look or reference photo must not be pulled back toward the old front.
+    const fresh = lookInputsChanged(character);
+    const existing: Record<string, string | null> = fresh
+      ? { front: null, side: null, back: null }
+      : {
+          front: await mediaToDataUriOrNull(character.views?.front ?? null),
+          side: await mediaToDataUriOrNull(character.views?.side ?? null),
+          back: await mediaToDataUriOrNull(character.views?.back ?? null),
+        };
     const generated = await requestViews({
       name: character.name,
       description: character.description,

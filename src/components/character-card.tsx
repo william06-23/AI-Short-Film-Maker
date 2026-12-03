@@ -20,9 +20,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  characterLookInputs,
   createCostume,
   generateCharacterViews,
   generateCostumeViews,
+  lookInputsChanged,
   VOICE_PRESETS,
 } from "@/lib/characters";
 import {
@@ -128,6 +130,8 @@ export function CharacterCard({
     if (!keys.length) return;
     setError(null);
     setBusyViews(keys);
+    const inputs = characterLookInputs(character);
+    const changed = lookInputsChanged(character);
     onChange(character.id, { status: "generating" });
     try {
       const nextViews = await generateCharacterViews(
@@ -138,11 +142,17 @@ export function CharacterCard({
       );
       setAttempt(nextAttempt);
       const next = appendTake(character.viewTakes ?? [], nextViews);
+      const staleLeft =
+        changed &&
+        (["front", "side", "back"] as const).some(
+          (key) => character.views?.[key] && !keys.includes(key)
+        );
       onChange(character.id, {
         views: next.value,
         viewTakes: next.takes,
         selectedViewTakeId: next.selectedId,
         status: "preview",
+        ...(staleLeft ? {} : { viewInputs: inputs }),
       });
     } catch (error) {
       setError(

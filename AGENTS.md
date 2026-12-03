@@ -111,6 +111,7 @@ Do **not** invent a second app shell. Extend `FilmStudio` state and the matching
 - Costumes: Flux General + IP-Adapter from base front.
 - `voiceDescription` feeds ElevenLabs voice picking.
 - Regenerations append `viewTakes` / `mediaTakes` / dialogue `takes`; left/right pager chooses which version is selected. Old takes stay until Accept (and remain browsable).
+- If the look text, NPC outfit text, or reference photo changed since the shown views, regenerate does not lock to the previous front. It uses the current text and the current reference photo. Unchanged inputs still lock side/back to the current front.
 
 ### Produce
 

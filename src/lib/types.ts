@@ -15,6 +15,13 @@ export type CharacterViews = {
 
 export type CharacterViewKey = keyof CharacterViews;
 
+/** Look text and reference photo that produced the current turnaround. */
+export type CharacterViewInputs = {
+  description: string;
+  outfitDescription: string;
+  referenceImage: string | null;
+};
+
 export type CharacterStatus = "draft" | "generating" | "preview" | "accepted";
 
 export type CostumeStatus = "draft" | "generating" | "preview" | "accepted";
@@ -48,6 +55,8 @@ export type Character = {
   /** How they should sound for later audio / lipsync. */
   voiceDescription: string;
   referenceImage: string | null;
+  /** Inputs used for the current views. Missing means those views are not tied to the current text. */
+  viewInputs?: CharacterViewInputs | null;
   /** Turnaround slots — upload and/or generate per angle. */
   views: CharacterViews | null;
   viewTakes: GenerationTake<CharacterViews>[];
