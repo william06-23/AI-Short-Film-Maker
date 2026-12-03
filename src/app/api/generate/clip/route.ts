@@ -20,7 +20,7 @@ import {
   VIDEO_MODELS,
   VIDU_DURATIONS,
 } from "@/lib/generation-models";
-import { withAnimeStyle } from "@/lib/style";
+import { SILENT_CLIP_INSTRUCTION } from "@/lib/style";
 
 type Body = {
   prompt?: string;
@@ -107,14 +107,14 @@ export async function POST(request: Request) {
         ? reference_image_urls.map((_, i) => `Image ${i + 1}`).join(", ")
         : "";
 
-    const fullPrompt = withAnimeStyle(
-      [
-        prompt,
-        refLines
-          ? `Keep anime cast identity consistent with ${refLines}. Silent acting only — no dialogue, no subtitles, no on-screen text.`
-          : "Silent anime acting only — no dialogue, no subtitles, no on-screen text.",
-      ].join("\n")
-    );
+    // User-facing prompt stays short; append silent / cast notes only for the model.
+    const fullPrompt = [
+      prompt,
+      refLines ? `Keep cast identity consistent with ${refLines}.` : "",
+      SILENT_CLIP_INSTRUCTION,
+    ]
+      .filter(Boolean)
+      .join("\n");
 
     if (videoModel === VIDEO_MODELS.viduQ2) {
       const data = await falSubscribe<

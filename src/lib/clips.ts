@@ -6,7 +6,6 @@ import {
   getVideoModelPref,
   getViduResolutionPref,
 } from "@/lib/model-prefs";
-import { withAnimeStyle } from "@/lib/style";
 import { isTestModeEnabled, generationDelay } from "@/lib/test-mode";
 
 export const CLIP_DURATION_SEC = DEFAULT_CLIP_DURATION_SEC;
@@ -17,14 +16,6 @@ export function createClip(
   order: number,
   promptText?: string
 ): SceneClip {
-  const cast = characters.filter((character) =>
-    scene.cast.some((entry) => entry.characterId === character.id)
-  );
-  const castNames = cast.map((character) => character.name).filter(Boolean);
-  const castLine =
-    castNames.length > 0
-      ? `Cast in frame: ${castNames.join(", ")}.`
-      : "No cast tagged — generate from the scene description alone.";
   const part =
     promptText?.trim() ||
     `New clip for ${scene.title.trim() || "this scene"}.`;
@@ -33,14 +24,8 @@ export function createClip(
     id: `${scene.id}-clip-${Date.now()}-${order + 1}`,
     sceneId: scene.id,
     order,
-    prompt: withAnimeStyle(
-      [
-        `Scene: ${scene.title.trim() || "Untitled scene"}`,
-        castLine,
-        `Clip (~${CLIP_DURATION_SEC}s): ${part}`,
-        "Anime short-film shot. Do not include spoken dialogue yet — lines are added in the audio step.",
-      ].join("\n")
-    ),
+    // Keep the visible prompt short — model extras are appended at generate time.
+    prompt: part,
     durationSec: CLIP_DURATION_SEC,
     trimStartSec: 0,
     trimEndSec: CLIP_DURATION_SEC,
@@ -118,53 +103,25 @@ function splitSceneParts(description: string, title: string): string[] {
 
 export function buildStoryboardForScene(
   scene: Scene,
-  characters: Character[]
+  _characters: Character[]
 ): SceneClip[] {
-  const cast = characters.filter((character) =>
-    scene.cast.some((entry) => entry.characterId === character.id)
-  );
-  const castNames = cast.map((character) => {
-    const entry = scene.cast.find((item) => item.characterId === character.id);
-    const costume = character.costumes.find(
-      (item) => item.id === entry?.costumeId && item.status === "accepted"
-    );
-    return costume
-      ? `${character.name} (${costume.description.slice(0, 28) || "costume"})`
-      : `${character.name} (base gray)`;
-  });
-
-  const castLine =
-    castNames.length > 0
-      ? `Cast in frame: ${castNames.join(", ")}.`
-      : "No cast tagged — generate from the scene description alone.";
-
   const parts = splitSceneParts(scene.description, scene.title);
 
-  return parts.map((part, index) => {
-    const prompt = withAnimeStyle(
-      [
-        `Scene: ${scene.title.trim() || "Untitled scene"}`,
-        castLine,
-        `Clip ${index + 1}/${parts.length} (~${CLIP_DURATION_SEC}s): ${part}`,
-        "Anime short-film shot. Do not include spoken dialogue yet — lines are added in the audio step.",
-      ].join("\n")
-    );
-
-    return {
-      id: `${scene.id}-clip-${index + 1}`,
-      sceneId: scene.id,
-      order: index,
-      prompt,
-      durationSec: CLIP_DURATION_SEC,
-      trimStartSec: 0,
-      trimEndSec: CLIP_DURATION_SEC,
-      status: "suggested" as const,
-      mediaUrl: null,
-      mediaTakes: [],
-      selectedMediaTakeId: null,
-      characterIds: scene.cast.map((entry) => entry.characterId),
-    };
-  });
+  return parts.map((part, index) => ({
+    id: `${scene.id}-clip-${index + 1}`,
+    sceneId: scene.id,
+    order: index,
+    // Visible prompt = shot only. Silent / style extras are appended server-side.
+    prompt: part,
+    durationSec: CLIP_DURATION_SEC,
+    trimStartSec: 0,
+    trimEndSec: CLIP_DURATION_SEC,
+    status: "suggested" as const,
+    mediaUrl: null,
+    mediaTakes: [],
+    selectedMediaTakeId: null,
+    characterIds: scene.cast.map((entry) => entry.characterId),
+  }));
 }
 
 export function createClipPoster(
@@ -174,7 +131,7 @@ export function createClipPoster(
 ): string {
   const hue = (hashHue(`${clip.id}:${attempt}`) + attempt * 23) % 360;
   const title = sceneTitle.trim() || "Scene";
-  const promptLine = clip.prompt.split("\n").at(-2) ?? clip.prompt;
+  const promptLine = clip.prompt.split("\n")[0] ?? clip.prompt;
 
   const svg = `
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
