@@ -1,5 +1,6 @@
 import type { DialogueLine, FilmScript, SceneClip } from "@/lib/types";
 import { falFetchInit } from "@/lib/fal-client";
+import { readResponseJson } from "@/lib/fetch-json";
 import {
   mediaToDataUri,
   mediaToDataUriOrNull,
@@ -149,11 +150,11 @@ export async function runLipsyncAndAudio(
         }),
       })
     );
-    const ttsData = (await ttsRes.json()) as {
+    const ttsData = await readResponseJson<{
       audioUrl?: string;
       error?: string;
       message?: string;
-    };
+    }>(ttsRes);
     if (!ttsRes.ok || !ttsData.audioUrl) {
       throw new Error(
         ttsData.error === "unauthorized"
@@ -183,11 +184,11 @@ export async function runLipsyncAndAudio(
       }),
     })
   );
-  const lipsyncData = (await lipsyncRes.json()) as {
+  const lipsyncData = await readResponseJson<{
     lipsyncedMediaUrl?: string;
     error?: string;
     message?: string;
-  };
+  }>(lipsyncRes);
 
   if (!lipsyncRes.ok) {
     return {

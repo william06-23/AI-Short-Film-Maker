@@ -31,9 +31,15 @@ import {
   missingViewKeys,
   mergeViews,
 } from "@/lib/character-views";
-import { imageLookMaxChars } from "@/lib/generation-models";
+import {
+  ANYTHING_V5_LOOK_WARN_CHARS,
+  IMAGE_LOOK_HARD_MAX,
+  IMAGE_MODEL_OPTIONS,
+  anythingLookWarn,
+  type ImageModelId,
+} from "@/lib/generation-models";
 import { stashMedia } from "@/lib/local-media";
-import { getImageModelPref } from "@/lib/model-prefs";
+import { getImageModelPref, setImageModelPref } from "@/lib/model-prefs";
 import type {
   Character,
   CharacterCostume,
@@ -77,12 +83,20 @@ export function CharacterCard({
     null
   );
   const [busyViews, setBusyViews] = useState<CharacterViewKey[]>([]);
+  const [imageModel, setImageModel] = useState<ImageModelId>(() =>
+    getImageModelPref()
+  );
 
   const kind: CharacterKind = character.kind === "npc" ? "npc" : "lead";
   const views = ensureViews(character.views);
   const missing = missingViewKeys(views);
   const complete = hasAllViews(views);
-  const lookMax = imageLookMaxChars(getImageModelPref());
+  const lookMax = IMAGE_LOOK_HARD_MAX;
+  const lookWarn = anythingLookWarn(imageModel, character.description.length);
+  const outfitWarn = anythingLookWarn(
+    imageModel,
+    character.outfitDescription.length
+  );
 
   const canGenerate =
     character.name.trim().length > 0 &&
@@ -113,7 +127,8 @@ export function CharacterCard({
       const nextViews = await generateCharacterViews(
         character,
         nextAttempt,
-        keys
+        keys,
+        imageModel
       );
       setAttempt(nextAttempt);
       const next = appendTake(character.viewTakes ?? [], nextViews);
@@ -560,8 +575,15 @@ export function CharacterCard({
               })
             }
           />
-          <p className="text-right text-[11px] tabular-nums text-muted-foreground">
-            {activeCostume.description.length}/{lookMax}
+          <p className="flex justify-between gap-2 text-[11px] text-muted-foreground">
+            <span>
+              {anythingLookWarn(imageModel, activeCostume.description.length)
+                ? `Anything V5 works best under ~${ANYTHING_V5_LOOK_WARN_CHARS} chars.`
+                : ""}
+            </span>
+            <span className="shrink-0 tabular-nums">
+              {activeCostume.description.length}/{lookMax}
+            </span>
           </p>
         </label>
 
@@ -810,9 +832,11 @@ export function CharacterCard({
               />
               <p className="flex justify-between gap-2 text-[11px] text-muted-foreground">
                 <span>
-                  {kind === "npc"
-                    ? "Face / body / hair. Clothes go below."
-                    : "Face / body / hair. Skip clothes — gray base is generated."}
+                  {lookWarn
+                    ? `Anything V5 works best under ~${ANYTHING_V5_LOOK_WARN_CHARS} chars — longer may blur details.`
+                    : kind === "npc"
+                      ? "Face / body / hair. Clothes go below."
+                      : "Face / body / hair. Skip clothes — gray base is generated."}
                 </span>
                 <span className="shrink-0 tabular-nums">
                   {character.description.length}/{lookMax}
@@ -915,7 +939,11 @@ export function CharacterCard({
                 }
               />
               <p className="flex justify-between gap-2 text-[11px] text-muted-foreground">
-                <span>Their only clothes — generated with the turnaround.</span>
+                <span>
+                  {outfitWarn
+                    ? `Anything V5 works best under ~${ANYTHING_V5_LOOK_WARN_CHARS} chars.`
+                    : "Their only clothes — generated with the turnaround."}
+                </span>
                 <span className="shrink-0 tabular-nums">
                   {character.outfitDescription.length}/{lookMax}
                 </span>
@@ -966,48 +994,70 @@ export function CharacterCard({
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
-        {character.status === "generating" || busyViews.length > 0 ? (
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <LoaderCircle className="size-3.5 animate-spin" />
-            Generating…
-          </span>
-        ) : (
-          <>
-            {missing.length > 0 ? (
+      <div className="mt-4 space-y-2 border-t border-border/70 pt-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {character.status === "generating" || busyViews.length > 0 ? (
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <LoaderCircle className="size-3.5 animate-spin" />
+              Generating…
+            </span>
+          ) : (
+            <>
+              {missing.length > 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!canGenerate}
+                  onClick={() => runGenerate(1, missing)}
+                >
+                  Generate missing ({missing.length})
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 size="sm"
+                variant={missing.length > 0 ? "outline" : "default"}
                 disabled={!canGenerate}
-                onClick={() => runGenerate(1, missing)}
+                onClick={() =>
+                  runGenerate(missing.length === 0 ? attempt + 1 : 1, [
+                    "front",
+                    "side",
+                    "back",
+                  ])
+                }
               >
-                Generate missing ({missing.length})
+                <RotateCcw />
+                {complete ? "Regenerate all" : "Generate all"}
               </Button>
-            ) : null}
-            <Button
-              type="button"
-              size="sm"
-              variant={missing.length > 0 ? "outline" : "default"}
-              disabled={!canGenerate}
-              onClick={() =>
-                runGenerate(missing.length === 0 ? attempt + 1 : 1, [
-                  "front",
-                  "side",
-                  "back",
-                ])
-              }
-            >
-              <RotateCcw />
-              {complete ? "Regenerate all" : "Generate all"}
-            </Button>
-            {complete ? (
-              <Button type="button" size="sm" onClick={acceptBase}>
-                <Check />
-                Accept
-              </Button>
-            ) : null}
-          </>
-        )}
+              {complete ? (
+                <Button type="button" size="sm" onClick={acceptBase}>
+                  <Check />
+                  Accept
+                </Button>
+              ) : null}
+            </>
+          )}
+        </div>
+
+        <label className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+          Model
+          <select
+            className="h-8 min-w-[12rem] rounded-lg border border-input bg-transparent px-2 text-sm text-foreground"
+            value={imageModel}
+            onChange={(event) => {
+              const next = event.target.value as ImageModelId;
+              setImageModel(next);
+              setImageModelPref(next);
+            }}
+          >
+            {IMAGE_MODEL_OPTIONS.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
       </div>
     </article>

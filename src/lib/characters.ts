@@ -6,6 +6,7 @@ import type {
 } from "@/lib/types";
 import { emptyViews, mergeViews } from "@/lib/character-views";
 import { falFetchInit } from "@/lib/fal-client";
+import { readResponseJson } from "@/lib/fetch-json";
 import {
   mediaToDataUriOrNull,
   stashMedia,
@@ -210,11 +211,11 @@ async function requestViews(
       body: JSON.stringify(body),
     })
   );
-  const data = (await res.json()) as {
+  const data = await readResponseJson<{
     views?: Partial<CharacterViews>;
     error?: string;
     message?: string;
-  };
+  }>(res);
   if (!res.ok || !data.views) {
     if (
       data.error === "missing_fal_key" ||
@@ -232,7 +233,8 @@ async function requestViews(
 export async function generateCharacterViews(
   character: Character,
   attempt = 1,
-  generateViews: CharacterViewKey[] = ["front", "side", "back"]
+  generateViews: CharacterViewKey[] = ["front", "side", "back"],
+  imageModel = getImageModelPref()
 ): Promise<CharacterViews> {
   const keys = generateViews.length
     ? generateViews
@@ -259,7 +261,7 @@ export async function generateCharacterViews(
       existingViews: existing,
       generateViews: keys,
       attempt,
-      imageModel: getImageModelPref(),
+      imageModel,
     });
     return mergeViews(character.views, generated);
   } catch (error) {

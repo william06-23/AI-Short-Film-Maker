@@ -119,6 +119,7 @@ export async function POST(request: Request) {
     const imageModel = parseImageModel(body.imageModel);
     const lookMax = imageLookMaxChars(imageModel);
     const name = clampText(body.name, 120, "name");
+    // Hard cap 1800 for all models; Anything V5 warns in UI past ~320.
     const description = clampText(body.description, lookMax, "description");
     const mode = parseMode(body.mode);
     const costumeDescription = clampText(

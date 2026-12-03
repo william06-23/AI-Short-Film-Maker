@@ -1,5 +1,6 @@
 import type { Character, Scene, SceneClip } from "@/lib/types";
 import { falFetchInit } from "@/lib/fal-client";
+import { readResponseJson } from "@/lib/fetch-json";
 import { DEFAULT_CLIP_DURATION_SEC } from "@/lib/generation-models";
 import { mediaToDataUri, stashMedia } from "@/lib/local-media";
 import {
@@ -221,11 +222,11 @@ export async function generateClipMedia(
         }),
       })
     );
-    const data = (await res.json()) as {
+    const data = await readResponseJson<{
       mediaUrl?: string;
       error?: string;
       message?: string;
-    };
+    }>(res);
     if (!res.ok || !data.mediaUrl) {
       throw new Error(
         data.error === "unauthorized"
