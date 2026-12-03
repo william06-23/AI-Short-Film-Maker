@@ -1,10 +1,10 @@
 @echo off
 title Shortstage
 rem Put a copy of this file on your Desktop.
-rem Project folder: %USERPROFILE%\AI-Short-Film-Maker
-rem First run clones; later runs pull the latest changes then start.
+rem Project folder: C:\Users\William\Downloads\AI-Short-Film-Maker
+rem First run clones there if missing; later runs pull then start.
 
-set "APPDIR=%USERPROFILE%\AI-Short-Film-Maker"
+set "APPDIR=C:\Users\William\Downloads\AI-Short-Film-Maker"
 
 where git >nul 2>nul
 if errorlevel 1 (
