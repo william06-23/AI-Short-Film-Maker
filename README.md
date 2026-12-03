@@ -16,7 +16,7 @@ Double-click `Start Shortstage.bat` in the project folder. It uses relative path
 
 | Step | Name | Model | What you do |
 |------|------|-------|-------------|
-| 1 | **Character design** | **Anything V5 local** (default), **Anything V5 (fal)**, or **Flux Dev** | Full-width cast cards. Upload and/or generate front/side/back. **Lead** = gray base + costumes; **NPC** = one outfit. Text required; images optional (IP-Adapter). Models menu switches backends. |
+| 1 | **Character design** | **Anything V5 local (free)**, **Anything V5 online (cheap)**, or **Flux (expensive)** | Full-width cast cards. Upload and/or generate front/side/back. **Lead** = gray base + costumes; **NPC** = one outfit. Text required; images optional (IP-Adapter). Models menu switches backends. |
 | 2 | **Scene planning** | — | Design each scene: title, description, cast + costume. |
 | 3 | **Generate & edit** | **Vidu Q2** (default) or **MiniMax H3 Max** | Silent acting clips from cast refs. Duration is per-clip; Vidu resolution defaults to **520p** (~480). Switch models in **Models**. |
 | 4 | **Audio & lipsync** | **ElevenLabs v4 TTS** + **SadTalker** (local) | Write the script. Generate builds voice audio + lipsync video per line. |
@@ -62,7 +62,7 @@ SD 1.5 checkpoint on the machine’s CUDA GPU. Same weights Shortstage otherwise
 | **Accepts images?** | Yes, optional. Without a reference it is text-only. Side and back lock to the front from the same generate. |
 | **Accepts audio?** | No. |
 | **Outputs** | PNG stills, one per requested view, returned as data URIs and stored in this browser. |
-| **Hosting** | `scripts/anything_v5_infer.py` via `ANYTHING_V5_PYTHON`. One GPU job at a time. The same checkpoint can still be sent to fal from the Models menu (**Anything V5 (fal)**). |
+| **Hosting** | `scripts/anything_v5_infer.py` via `ANYTHING_V5_PYTHON`. One GPU job at a time. The same checkpoint can still be sent to fal from the Models menu (**Anything V5 online (cheap)**). **Flux (expensive)** stays the third image option. |
 
 ### 2. Flux Dev — `fal-ai/flux/dev` (+ IP-Adapter via `fal-ai/flux-general`)
 

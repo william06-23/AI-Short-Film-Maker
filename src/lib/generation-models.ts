@@ -12,9 +12,9 @@ export const IMAGE_MODEL_OPTIONS: {
   id: ImageModelId;
   label: string;
 }[] = [
-  { id: IMAGE_MODELS.anythingV5Local, label: "Anything V5 local (default)" },
-  { id: IMAGE_MODELS.anythingV5, label: "Anything V5 (fal)" },
-  { id: IMAGE_MODELS.flux, label: "Flux Dev / General" },
+  { id: IMAGE_MODELS.anythingV5Local, label: "Anything V5 local (free)" },
+  { id: IMAGE_MODELS.anythingV5, label: "Anything V5 online (cheap)" },
+  { id: IMAGE_MODELS.flux, label: "Flux (expensive)" },
 ];
 
 export const VIDEO_MODELS = {

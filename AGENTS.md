@@ -40,7 +40,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Models (wired)
 
-- Image default: **Anything V5 local** (CUDA checkpoint via `scripts/anything_v5_infer.py`). Dropdown also keeps **Anything V5 on fal** (`fal-ai/lora`) and **Flux Dev/General**. Text + optional reference images (IP-Adapter when an image is present).
+- Image default: **Anything V5 local (free)** (CUDA checkpoint via `scripts/anything_v5_infer.py`). Dropdown also keeps **Anything V5 online (cheap)** (`fal-ai/lora`) and **Flux (expensive)**. Text + optional reference images (IP-Adapter when an image is present).
 - Video default: **Vidu Q2** (`fal-ai/vidu/q2/reference-to-video`, default res `520p`); alt **MiniMax H3 Max**.
 - TTS: ElevenLabs v4 · Lipsync: local SadTalker (CUDA on the user’s machine via `SADTALKER_ROOT`).
 - Character images default to the **local** Anything V5 checkpoint (Williams CUDA env). Fal Anything V5, Flux, and video still run on **fal cloud GPUs**. Local CUDA is also used for lipsync.
@@ -49,7 +49,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 | Step | Endpoint | Code |
 |------|----------|------|
-| Characters / costumes | Anything V5 local (default), Anything V5 via `fal-ai/lora`, or Flux Dev/General | `api/generate/character` |
+| Characters / costumes | Anything V5 local (free), Anything V5 online (cheap) via `fal-ai/lora`, or Flux (expensive) | `api/generate/character` |
 | Silent clips | Vidu Q2 (default) or MiniMax H3 Max | `api/generate/clip` |
 | Voice | `elevenlabs/tts/eleven-v4` | `api/generate/tts` |
 | Lipsync | Local SadTalker | `api/generate/lipsync` + `scripts/sadtalker_infer.py` |
