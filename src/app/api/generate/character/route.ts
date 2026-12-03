@@ -17,7 +17,11 @@ import {
   uploadMediaUrl,
   type FalFile,
 } from "@/lib/fal-server";
-import { IMAGE_MODELS, parseImageModel } from "@/lib/generation-models";
+import {
+  IMAGE_MODELS,
+  imageLookMaxChars,
+  parseImageModel,
+} from "@/lib/generation-models";
 import { withAnimeStyle } from "@/lib/style";
 
 type ViewKey = "front" | "side" | "back";
@@ -92,15 +96,16 @@ function parseGenerateViews(value: unknown): ViewKey[] {
 
 export async function POST(request: Request) {
   try {
+    // Auth before reading large media bodies (up to 3 views).
+    const auth = await requireFalAccess(request, 3);
+    if (!auth.ok) return auth.response;
+    const { client, rateKey, source: authSource } = auth;
+
     const parsed = await readJsonBody<Body>(request, MAX_MEDIA_JSON_BODY_BYTES);
     if (!parsed.ok) return parsed.response;
     const body = parsed.body;
 
     const generateViews = parseGenerateViews(body.generateViews);
-    const auth = await requireFalAccess(request, generateViews.length);
-    if (!auth.ok) return auth.response;
-    const { client, rateKey, source: authSource } = auth;
-
     const limited = rateLimit(
       rateKey,
       "character",
@@ -111,16 +116,17 @@ export async function POST(request: Request) {
     );
     if (limited) return limited;
 
+    const imageModel = parseImageModel(body.imageModel);
+    const lookMax = imageLookMaxChars(imageModel);
     const name = clampText(body.name, 120, "name");
-    const description = clampText(body.description, 4000, "description");
+    const description = clampText(body.description, lookMax, "description");
     const mode = parseMode(body.mode);
     const costumeDescription = clampText(
       body.costumeDescription,
-      4000,
+      lookMax,
       "costumeDescription"
     );
     const attempt = Math.min(50, Math.max(1, Number(body.attempt ?? 1) || 1));
-    const imageModel = parseImageModel(body.imageModel);
 
     if (!name || !description) {
       return NextResponse.json(
@@ -242,6 +248,8 @@ export async function POST(request: Request) {
         prompt: lockedPrompt,
         negative_prompt:
           "photorealistic, 3d render, low quality, blurry, deformed, extra limbs, watermark, text, collage",
+        // Soften CLIP’s ~77-token hard cut when look text + template run long.
+        prompt_weighting: true,
         image_size: ANYTHING_V5.imageSize,
         num_images: 1,
         num_inference_steps: ANYTHING_V5.steps,

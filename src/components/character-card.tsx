@@ -31,7 +31,9 @@ import {
   missingViewKeys,
   mergeViews,
 } from "@/lib/character-views";
+import { imageLookMaxChars } from "@/lib/generation-models";
 import { stashMedia } from "@/lib/local-media";
+import { getImageModelPref } from "@/lib/model-prefs";
 import type {
   Character,
   CharacterCostume,
@@ -80,6 +82,7 @@ export function CharacterCard({
   const views = ensureViews(character.views);
   const missing = missingViewKeys(views);
   const complete = hasAllViews(views);
+  const lookMax = imageLookMaxChars(getImageModelPref());
 
   const canGenerate =
     character.name.trim().length > 0 &&
@@ -543,11 +546,12 @@ export function CharacterCard({
           </span>
           <Textarea
             value={activeCostume.description}
+            maxLength={lookMax}
             className="min-h-16 py-1.5 text-sm"
             rows={3}
             onChange={(event) =>
               patchCostume(activeCostume.id, {
-                description: event.target.value,
+                description: event.target.value.slice(0, lookMax),
                 status:
                   activeCostume.status === "accepted" ||
                   activeCostume.status === "preview"
@@ -556,6 +560,9 @@ export function CharacterCard({
               })
             }
           />
+          <p className="text-right text-[11px] tabular-nums text-muted-foreground">
+            {activeCostume.description.length}/{lookMax}
+          </p>
         </label>
 
         {(activeCostume.status === "generating" ||
@@ -788,11 +795,12 @@ export function CharacterCard({
               </span>
               <Textarea
                 value={character.description}
+                maxLength={lookMax}
                 className="min-h-20 py-1.5 text-sm"
                 rows={3}
                 onChange={(event) =>
                   onChange(character.id, {
-                    description: event.target.value,
+                    description: event.target.value.slice(0, lookMax),
                     status:
                       character.status === "accepted"
                         ? "draft"
@@ -800,10 +808,15 @@ export function CharacterCard({
                   })
                 }
               />
-              <p className="text-[11px] text-muted-foreground">
-                {kind === "npc"
-                  ? "Face / body / hair. Clothes go below."
-                  : "Face / body / hair. Skip clothes — gray base is generated."}
+              <p className="flex justify-between gap-2 text-[11px] text-muted-foreground">
+                <span>
+                  {kind === "npc"
+                    ? "Face / body / hair. Clothes go below."
+                    : "Face / body / hair. Skip clothes — gray base is generated."}
+                </span>
+                <span className="shrink-0 tabular-nums">
+                  {character.description.length}/{lookMax}
+                </span>
               </p>
             </label>
 
@@ -888,11 +901,12 @@ export function CharacterCard({
               </span>
               <Textarea
                 value={character.outfitDescription}
+                maxLength={lookMax}
                 className="min-h-16 py-1.5 text-sm"
                 rows={2}
                 onChange={(event) =>
                   onChange(character.id, {
-                    outfitDescription: event.target.value,
+                    outfitDescription: event.target.value.slice(0, lookMax),
                     status:
                       character.status === "accepted"
                         ? "draft"
@@ -900,8 +914,11 @@ export function CharacterCard({
                   })
                 }
               />
-              <p className="text-[11px] text-muted-foreground">
-                Their only clothes — generated with the turnaround.
+              <p className="flex justify-between gap-2 text-[11px] text-muted-foreground">
+                <span>Their only clothes — generated with the turnaround.</span>
+                <span className="shrink-0 tabular-nums">
+                  {character.outfitDescription.length}/{lookMax}
+                </span>
               </p>
             </label>
           ) : null}

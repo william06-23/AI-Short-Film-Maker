@@ -41,6 +41,23 @@ export const DEFAULT_VIDEO_MODEL: VideoModelId = VIDEO_MODELS.viduQ2;
 export const DEFAULT_VIDU_RESOLUTION: ViduResolution = "520p";
 export const DEFAULT_CLIP_DURATION_SEC = 4;
 
+/**
+ * Soft caps for user “look / outfit” fields by image model.
+ * Anything V5 (SD1.5 CLIP) is ~77 tokens; we leave room for the turnaround
+ * template and enable prompt_weighting on fal. Flux can take longer prompts.
+ */
+export const IMAGE_LOOK_LIMITS: Record<
+  ImageModelId,
+  { maxChars: number; approxTokens: number }
+> = {
+  [IMAGE_MODELS.anythingV5]: { maxChars: 320, approxTokens: 77 },
+  [IMAGE_MODELS.flux]: { maxChars: 1800, approxTokens: 512 },
+};
+
+export function imageLookMaxChars(model: ImageModelId): number {
+  return IMAGE_LOOK_LIMITS[model].maxChars;
+}
+
 export function parseImageModel(value: unknown): ImageModelId {
   return value === IMAGE_MODELS.flux
     ? IMAGE_MODELS.flux
