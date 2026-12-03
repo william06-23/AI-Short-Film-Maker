@@ -6,6 +6,14 @@ You plan cast and scenes first, generate short clips per scene, write a script f
 
 Live app (when published via Cursor): see your Cursor app settings. Local default: [http://localhost:3847](http://localhost:3847).
 
+### Windows: one-click start
+
+1. Clone this repo to `%USERPROFILE%\AI-Short-Film-Maker` (or copy the folder there).
+2. Copy `Desktop - Start Shortstage.bat` to your Desktop and rename it to `Start Shortstage.bat` if you like.
+3. Double-click it — it installs deps if needed, opens the browser, and runs the app.
+
+You can also double-click `Start Shortstage.bat` inside the project folder.
+
 ---
 
 ## Pipeline
