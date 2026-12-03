@@ -12,11 +12,16 @@ export const FAL_MODELS = {
   elevenLabsV4: "elevenlabs/tts/eleven-v4",
 } as const;
 
-/** Hugging Face Anything V5 (diffusers + single-file weights). */
+/**
+ * Hugging Face Anything V5 (SD 1.5 checkpoint).
+ * Prefer the single-file safetensors URL — the HF repo also has diffusers
+ * folders and fal-ai/lora is more reliable with an explicit checkpoint URL.
+ */
 export const ANYTHING_V5 = {
-  modelName: "genai-archive/anything-v5",
-  modelUrl:
+  modelName:
     "https://huggingface.co/genai-archive/anything-v5/resolve/main/anything-v5.safetensors",
+  /** SD1.5-friendly portrait size (fal portrait_4_3 is Flux-oriented). */
+  imageSize: { width: 512, height: 768 },
   clipSkip: 2,
   guidanceScale: 7,
   steps: 28,

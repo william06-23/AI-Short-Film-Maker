@@ -20,21 +20,26 @@ import {
 import { IMAGE_MODELS, parseImageModel } from "@/lib/generation-models";
 import { withAnimeStyle } from "@/lib/style";
 
+type ViewKey = "front" | "side" | "back";
+type Mode = "base" | "costume" | "npc";
+
 type Body = {
   name?: string;
   description?: string;
   referenceImage?: string | null;
-  mode?: "base" | "costume";
+  mode?: Mode;
   costumeDescription?: string;
   baseFrontUrl?: string | null;
+  existingViews?: Partial<Record<ViewKey, string | null>>;
+  generateViews?: ViewKey[];
   attempt?: number;
   imageModel?: string;
 };
 
-type ViewKey = "front" | "side" | "back";
+const ALL_VIEWS: ViewKey[] = ["front", "side", "back"];
 
 function viewPrompt(opts: {
-  mode: "base" | "costume";
+  mode: Mode;
   name: string;
   description: string;
   costumeDescription: string;
@@ -49,13 +54,13 @@ function viewPrompt(opts: {
         ? "strict side profile view, facing left"
         : "back view, facing away from camera";
 
-  if (opts.mode === "costume") {
+  if (opts.mode === "costume" || opts.mode === "npc") {
     const costume = opts.costumeDescription.trim() || "distinct anime costume";
     return withAnimeStyle(
       [
         `Full-body anime character reference sheet tile, ${angle}, of ${person}.`,
         `Same anime character identity and body as the reference: ${look}.`,
-        `Wearing this costume: ${costume}.`,
+        `Wearing this outfit: ${costume}.`,
         "Clean neutral studio backdrop, even lighting, anime production turnaround, high detail, no text, no watermark, no collage.",
       ].join(" ")
     );
@@ -71,21 +76,44 @@ function viewPrompt(opts: {
   );
 }
 
+function parseMode(value: unknown): Mode {
+  if (value === "costume" || value === "npc") return value;
+  return "base";
+}
+
+function parseGenerateViews(value: unknown): ViewKey[] {
+  if (!Array.isArray(value) || value.length === 0) return [...ALL_VIEWS];
+  const next = value.filter(
+    (item): item is ViewKey =>
+      item === "front" || item === "side" || item === "back"
+  );
+  return next.length ? [...new Set(next)] : [...ALL_VIEWS];
+}
+
 export async function POST(request: Request) {
   try {
-    const auth = await requireFalAccess(request, 3);
-    if (!auth.ok) return auth.response;
-    const { client, rateKey, source: authSource } = auth;
-
-    const limited = rateLimit(rateKey, "character", 4, undefined, undefined, 3);
-    if (limited) return limited;
-
     const parsed = await readJsonBody<Body>(request, MAX_MEDIA_JSON_BODY_BYTES);
     if (!parsed.ok) return parsed.response;
     const body = parsed.body;
+
+    const generateViews = parseGenerateViews(body.generateViews);
+    const auth = await requireFalAccess(request, generateViews.length);
+    if (!auth.ok) return auth.response;
+    const { client, rateKey, source: authSource } = auth;
+
+    const limited = rateLimit(
+      rateKey,
+      "character",
+      4,
+      undefined,
+      undefined,
+      generateViews.length
+    );
+    if (limited) return limited;
+
     const name = clampText(body.name, 120, "name");
     const description = clampText(body.description, 4000, "description");
-    const mode = body.mode === "costume" ? "costume" : "base";
+    const mode = parseMode(body.mode);
     const costumeDescription = clampText(
       body.costumeDescription,
       4000,
@@ -100,9 +128,12 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (mode === "costume" && !costumeDescription) {
+    if (
+      (mode === "costume" || mode === "npc") &&
+      !costumeDescription
+    ) {
       return NextResponse.json(
-        { error: "costumeDescription is required for costume mode" },
+        { error: "costumeDescription is required for costume/npc mode" },
         { status: 400 }
       );
     }
@@ -116,16 +147,33 @@ export async function POST(request: Request) {
       "baseFrontUrl"
     );
 
-    let seedReferenceUrl: string | null = null;
-    const source =
-      mode === "costume" ? baseFrontUrl || referenceImage : referenceImage;
-    if (source) {
-      seedReferenceUrl = await uploadMediaUrl(
-        client,
-        source,
-        mode === "costume" ? "base-front" : "character-ref"
-      );
+    const existingLocal: Partial<Record<ViewKey, string>> = {};
+    for (const key of ALL_VIEWS) {
+      const raw = body.existingViews?.[key];
+      if (!raw) continue;
+      const checked = assertDataUriOrEmpty(raw, `existingViews.${key}`);
+      if (checked) existingLocal[key] = checked;
     }
+
+    async function toFalUrl(
+      dataUri: string | null | undefined,
+      fileName: string
+    ): Promise<string | null> {
+      if (!dataUri) return null;
+      return uploadMediaUrl(client, dataUri, fileName);
+    }
+
+    let seedReferenceUrl =
+      (await toFalUrl(
+        mode === "costume"
+          ? baseFrontUrl || referenceImage
+          : existingLocal.front || referenceImage,
+        mode === "costume" ? "base-front" : "character-ref"
+      )) ?? null;
+
+    // Prefer an already-kept front view as identity lock for side/back.
+    const keptFrontUrl =
+      (await toFalUrl(existingLocal.front, "kept-front")) ?? seedReferenceUrl;
 
     async function generateView(
       view: ViewKey,
@@ -189,13 +237,12 @@ export async function POST(request: Request) {
         return url;
       }
 
-      // Default: Anything V5 via fal-ai/lora
       const anythingInput: Record<string, unknown> = {
         model_name: ANYTHING_V5.modelName,
         prompt: lockedPrompt,
         negative_prompt:
           "photorealistic, 3d render, low quality, blurry, deformed, extra limbs, watermark, text, collage",
-        image_size: "portrait_4_3",
+        image_size: ANYTHING_V5.imageSize,
         num_images: 1,
         num_inference_steps: ANYTHING_V5.steps,
         guidance_scale: ANYTHING_V5.guidanceScale,
@@ -230,22 +277,45 @@ export async function POST(request: Request) {
       return url;
     }
 
-    const front = await generateView("front", 0, seedReferenceUrl);
-    const [side, back] = await Promise.all([
-      generateView("side", 1, front),
-      generateView("back", 2, front),
-    ]);
+    const generated: Partial<Record<ViewKey, string>> = {};
+    const needFront = generateViews.includes("front");
+    const needSide = generateViews.includes("side");
+    const needBack = generateViews.includes("back");
+
+    if (needFront) {
+      generated.front = await generateView("front", 0, seedReferenceUrl);
+      seedReferenceUrl = generated.front;
+    }
+
+    const supportForOthers = generated.front || keptFrontUrl;
+    const sideBackJobs: Promise<void>[] = [];
+    if (needSide) {
+      sideBackJobs.push(
+        generateView("side", 1, supportForOthers).then((url) => {
+          generated.side = url;
+        })
+      );
+    }
+    if (needBack) {
+      sideBackJobs.push(
+        generateView("back", 2, supportForOthers).then((url) => {
+          generated.back = url;
+        })
+      );
+    }
+    await Promise.all(sideBackJobs);
 
     return NextResponse.json({
       provider:
         imageModel === IMAGE_MODELS.flux
-          ? seedReferenceUrl
+          ? supportForOthers
             ? FAL_MODELS.fluxGeneral
             : FAL_MODELS.fluxDev
           : ANYTHING_V5.modelName,
       imageModel,
+      mode,
       authSource,
-      views: { front, side, back },
+      views: generated,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Generation failed";

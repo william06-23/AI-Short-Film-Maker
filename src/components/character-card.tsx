@@ -1,9 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   Check,
-  ImagePlus,
   LoaderCircle,
   Pencil,
   RotateCcw,
@@ -12,8 +11,8 @@ import {
   X,
 } from "lucide-react";
 
+import { CharacterViewSlot } from "@/components/character-view-slot";
 import { CharacterViewTile } from "@/components/character-view-tile";
-import { useImageLightbox } from "@/components/image-lightbox";
 import { VersionPager } from "@/components/version-pager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,8 +23,19 @@ import {
   generateCostumeViews,
   VOICE_PRESETS,
 } from "@/lib/characters";
+import {
+  ensureViews,
+  hasAllViews,
+  missingViewKeys,
+  mergeViews,
+} from "@/lib/character-views";
 import { stashMedia } from "@/lib/local-media";
-import type { Character, CharacterCostume } from "@/lib/types";
+import type {
+  Character,
+  CharacterCostume,
+  CharacterKind,
+  CharacterViewKey,
+} from "@/lib/types";
 import {
   appendTake,
   selectedTakeValue,
@@ -41,6 +51,12 @@ type CharacterCardProps = {
   onRemove: (id: string) => void;
 };
 
+const VIEW_LABEL: Record<CharacterViewKey, string> = {
+  front: "Front",
+  side: "Side",
+  back: "Back",
+};
+
 export function CharacterCard({
   character,
   index,
@@ -48,25 +64,25 @@ export function CharacterCard({
   onChange,
   onRemove,
 }: CharacterCardProps) {
-  const { openImage } = useImageLightbox();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [attempt, setAttempt] = useState(1);
   const [costumeAttempt, setCostumeAttempt] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [draftingCostumeId, setDraftingCostumeId] = useState<string | null>(
     null
   );
+  const [busyViews, setBusyViews] = useState<CharacterViewKey[]>([]);
+
+  const kind: CharacterKind = character.kind === "npc" ? "npc" : "lead";
+  const views = ensureViews(character.views);
+  const missing = missingViewKeys(views);
+  const complete = hasAllViews(views);
 
   const canGenerate =
     character.name.trim().length > 0 &&
     character.description.trim().length > 0 &&
-    character.status !== "generating";
-
-  const showBaseResults =
-    character.phase === "designing" &&
-    (character.status === "generating" ||
-      character.status === "preview" ||
-      Boolean(character.views));
+    (kind === "lead" || character.outfitDescription.trim().length > 0) &&
+    character.status !== "generating" &&
+    busyViews.length === 0;
 
   const activeCostume =
     character.costumes.find((costume) => costume.id === draftingCostumeId) ??
@@ -78,24 +94,38 @@ export function CharacterCard({
     ) ??
     null;
 
-  async function runGenerateBase(nextAttempt: number) {
+  async function runGenerate(
+    nextAttempt: number,
+    keys: CharacterViewKey[]
+  ) {
+    if (!keys.length) return;
     setError(null);
+    setBusyViews(keys);
     onChange(character.id, { status: "generating" });
     try {
-      const views = await generateCharacterViews(character, nextAttempt);
+      const nextViews = await generateCharacterViews(
+        character,
+        nextAttempt,
+        keys
+      );
       setAttempt(nextAttempt);
-      const next = appendTake(character.viewTakes ?? [], views);
+      const next = appendTake(character.viewTakes ?? [], nextViews);
       onChange(character.id, {
         views: next.value,
         viewTakes: next.takes,
         selectedViewTakeId: next.selectedId,
+        referenceImage: next.value.front ?? character.referenceImage,
         status: "preview",
       });
-    } catch {
-      setError("Could not generate character. Try again.");
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Could not generate. Try again."
+      );
       onChange(character.id, {
-        status: character.views ? "preview" : "draft",
+        status: complete ? "preview" : "draft",
       });
+    } finally {
+      setBusyViews([]);
     }
   }
 
@@ -106,21 +136,25 @@ export function CharacterCard({
     setError(null);
     patchCostume(costume.id, { status: "generating" });
     try {
-      const views = await generateCostumeViews(
+      const nextViews = await generateCostumeViews(
         character,
         costume,
         nextAttempt
       );
       setCostumeAttempt(nextAttempt);
-      const next = appendTake(costume.viewTakes ?? [], views);
+      const next = appendTake(costume.viewTakes ?? [], nextViews);
       patchCostume(costume.id, {
         views: next.value,
         viewTakes: next.takes,
         selectedViewTakeId: next.selectedId,
         status: "preview",
       });
-    } catch {
-      setError("Could not generate costume. Try again.");
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not generate costume. Try again."
+      );
       patchCostume(costume.id, {
         status: costume.views ? "preview" : "draft",
       });
@@ -161,10 +195,10 @@ export function CharacterCard({
     });
   }
 
-  function handleReferenceUpload(file: File | undefined) {
+  function handleViewUpload(view: CharacterViewKey, file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setError("Reference must be an image file.");
+      setError("Views must be image files.");
       return;
     }
     const reader = new FileReader();
@@ -172,14 +206,33 @@ export function CharacterCard({
       void (async () => {
         const raw = typeof reader.result === "string" ? reader.result : null;
         const stored = raw ? await stashMedia(raw) : null;
+        if (!stored) return;
+        const nextViews = mergeViews(character.views, { [view]: stored });
         onChange(character.id, {
-          referenceImage: stored,
-          status: character.status === "accepted" ? "draft" : character.status,
+          views: nextViews,
+          referenceImage:
+            view === "front" ? stored : character.referenceImage,
+          status:
+            character.status === "accepted" ? "draft" : character.status === "generating"
+              ? "draft"
+              : character.status === "preview" || hasAllViews(nextViews)
+                ? "preview"
+                : "draft",
           phase: "designing",
         });
       })();
     };
     reader.readAsDataURL(file);
+  }
+
+  function clearView(view: CharacterViewKey) {
+    const nextViews = mergeViews(character.views, { [view]: null });
+    onChange(character.id, {
+      views: nextViews,
+      referenceImage:
+        view === "front" ? nextViews.front : character.referenceImage,
+      status: hasAllViews(nextViews) ? "preview" : "draft",
+    });
   }
 
   function startNewCostume() {
@@ -192,6 +245,14 @@ export function CharacterCard({
   }
 
   function acceptBase() {
+    if (!hasAllViews(character.views)) {
+      setError("Need front, side, and back before accepting.");
+      return;
+    }
+    if (kind === "npc") {
+      onChange(character.id, { status: "accepted", phase: "done" });
+      return;
+    }
     onChange(character.id, { status: "accepted", phase: "costuming" });
   }
 
@@ -200,24 +261,35 @@ export function CharacterCard({
     setDraftingCostumeId(null);
   }
 
+  function setKind(next: CharacterKind) {
+    onChange(character.id, {
+      kind: next,
+      status: character.status === "accepted" ? "draft" : character.status,
+      phase: "designing",
+      costumes: next === "npc" ? [] : character.costumes,
+    });
+  }
+
   // ---- Done / collapsed final ----
-  if (character.phase === "done" && character.views) {
+  if (character.phase === "done" && complete) {
     const costumes = character.costumes.filter(
-      (costume) => costume.status === "accepted" && costume.views
+      (costume) => costume.status === "accepted" && hasAllViews(costume.views)
     );
     return (
-      <article className="rounded-xl border border-border/80 bg-card/90 px-3 py-2.5">
+      <article className="w-full rounded-xl border border-border/80 bg-card/90 px-4 py-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-ink">
-              Done · Character {index + 1}
+              Done · {kind === "npc" ? "NPC" : "Lead"} {index + 1}
             </p>
-            <h2 className="font-heading truncate text-base tracking-tight">
+            <h2 className="font-heading truncate text-lg tracking-tight">
               {character.name.trim() || "Unnamed cast member"}
             </h2>
-            <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+            <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
               {character.shortDescription.trim() ||
-                "No short description yet."}
+                (kind === "npc"
+                  ? character.outfitDescription.trim() || "NPC"
+                  : "No short description yet.")}
             </p>
           </div>
           <Button
@@ -225,30 +297,32 @@ export function CharacterCard({
             variant="ghost"
             size="icon-xs"
             aria-label={`Edit character ${index + 1}`}
-            onClick={() => onChange(character.id, { phase: "costuming" })}
+            onClick={() =>
+              onChange(character.id, {
+                phase: kind === "npc" ? "designing" : "costuming",
+                status: kind === "npc" ? "preview" : "accepted",
+              })
+            }
           >
             <Pencil />
           </Button>
         </div>
 
-        <p className="mt-2 text-[11px] font-medium text-muted-foreground">
-          Base
-        </p>
-        <div className="mt-1 grid grid-cols-3 gap-1.5">
+        <div className="mt-3 grid grid-cols-3 gap-2 sm:max-w-md">
           {(["front", "side", "back"] as const).map((view) => (
             <CharacterViewTile
               key={view}
-              size="xs"
-              src={character.views?.[view] ?? null}
+              size="sm"
+              src={views[view]}
               label={view}
-              fileName={`${character.name || "character"}-base-${view}.svg`}
+              fileName={`${character.name || "character"}-${view}.svg`}
             />
           ))}
         </div>
 
         {costumes.length > 0 && (
           <>
-            <p className="mt-2 text-[11px] font-medium text-muted-foreground">
+            <p className="mt-3 text-[11px] font-medium text-muted-foreground">
               Costumes
             </p>
             <div className="mt-1 flex gap-2 overflow-x-auto pb-1">
@@ -257,7 +331,7 @@ export function CharacterCard({
                   key={costume.id}
                   className="flex shrink-0 items-center gap-1 rounded-lg border border-border/70 px-2 py-1.5"
                 >
-                  <p className="mr-1 max-w-20 truncate text-[10px] text-muted-foreground">
+                  <p className="mr-1 max-w-24 truncate text-[10px] text-muted-foreground">
                     {costume.description || "Costume"}
                   </p>
                   {(["front", "side", "back"] as const).map((view) => (
@@ -281,25 +355,26 @@ export function CharacterCard({
   // ---- Base accepted / costuming collapsed ----
   if (
     character.status === "accepted" &&
-    character.views &&
+    complete &&
     character.phase !== "designing" &&
-    !activeCostume
+    !activeCostume &&
+    kind === "lead"
   ) {
     const costumes = character.costumes.filter(
-      (costume) => costume.status === "accepted" && costume.views
+      (costume) => costume.status === "accepted" && hasAllViews(costume.views)
     );
 
     return (
-      <article className="rounded-xl border border-border/80 bg-card/90 px-3 py-2.5">
+      <article className="w-full rounded-xl border border-border/80 bg-card/90 px-4 py-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Character {index + 1} · base accepted
+              Lead {index + 1} · base accepted
             </p>
-            <h2 className="font-heading truncate text-base tracking-tight">
+            <h2 className="font-heading truncate text-lg tracking-tight">
               {character.name.trim() || "Unnamed cast member"}
             </h2>
-            <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+            <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
               {character.shortDescription.trim() ||
                 "No short description yet."}
             </p>
@@ -333,12 +408,12 @@ export function CharacterCard({
           </div>
         </div>
 
-        <div className="mt-2 flex gap-1">
+        <div className="mt-3 grid grid-cols-3 gap-2 sm:max-w-md">
           {(["front", "side", "back"] as const).map((view) => (
             <CharacterViewTile
               key={view}
-              size="xs"
-              src={character.views?.[view] ?? null}
+              size="sm"
+              src={views[view]}
               label={view}
               fileName={`${character.name || "character"}-base-${view}.svg`}
             />
@@ -346,7 +421,7 @@ export function CharacterCard({
         </div>
 
         {costumes.length > 0 && (
-          <div className="mt-2">
+          <div className="mt-3">
             <p className="mb-1 text-[11px] font-medium text-muted-foreground">
               Costumes
             </p>
@@ -356,7 +431,7 @@ export function CharacterCard({
                   key={costume.id}
                   className="flex shrink-0 items-center gap-1 rounded-lg border border-border/70 px-2 py-1.5"
                 >
-                  <p className="mr-1 max-w-20 truncate text-[10px] text-muted-foreground">
+                  <p className="mr-1 max-w-24 truncate text-[10px] text-muted-foreground">
                     {costume.description || "Costume"}
                   </p>
                   {(["front", "side", "back"] as const).map((view) => (
@@ -374,7 +449,7 @@ export function CharacterCard({
           </div>
         )}
 
-        <div className="mt-2 flex flex-wrap gap-2 border-t border-border/70 pt-2">
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-border/70 pt-3">
           <Button type="button" size="sm" onClick={startNewCostume}>
             <Shirt />
             Generate costume
@@ -394,13 +469,13 @@ export function CharacterCard({
   }
 
   // ---- Costume drafting UI ----
-  if (activeCostume && character.views) {
+  if (activeCostume && complete && kind === "lead") {
     const canGenerateCostume =
       activeCostume.description.trim().length > 0 &&
       activeCostume.status !== "generating";
 
     return (
-      <article className="rounded-xl border border-border/80 bg-card/90 px-3 py-3">
+      <article className="w-full rounded-xl border border-border/80 bg-card/90 px-4 py-3">
         <header className="mb-2 flex items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
@@ -428,12 +503,12 @@ export function CharacterCard({
           </Button>
         </header>
 
-        <div className="mb-2 flex gap-1 opacity-80">
+        <div className="mb-3 flex gap-1.5 opacity-80">
           {(["front", "side", "back"] as const).map((view) => (
             <CharacterViewTile
               key={view}
               size="xs"
-              src={character.views?.[view] ?? null}
+              src={views[view]}
               label={`base ${view}`}
               fileName={`${character.name || "character"}-base-${view}.svg`}
             />
@@ -452,11 +527,10 @@ export function CharacterCard({
               patchCostume(activeCostume.id, {
                 description: event.target.value,
                 status:
-                  activeCostume.status === "accepted"
+                  activeCostume.status === "accepted" ||
+                  activeCostume.status === "preview"
                     ? "draft"
-                    : activeCostume.status === "preview"
-                      ? "draft"
-                      : activeCostume.status,
+                    : activeCostume.status,
               })
             }
           />
@@ -481,7 +555,7 @@ export function CharacterCard({
                 onNext={() => browseCostume(activeCostume, 1)}
               />
             </div>
-            <div className="flex gap-1.5">
+            <div className="flex gap-2">
               {(["front", "side", "back"] as const).map((view) => (
                 <CharacterViewTile
                   key={view}
@@ -507,6 +581,7 @@ export function CharacterCard({
                   <Button
                     type="button"
                     size="sm"
+                    disabled={!hasAllViews(activeCostume.views)}
                     onClick={() => acceptCostume(activeCostume.id)}
                   >
                     <Check />
@@ -547,13 +622,48 @@ export function CharacterCard({
     );
   }
 
-  // ---- Base designing ----
+  // ---- Designing (full-width) ----
   return (
-    <article className="rounded-xl border border-border/80 bg-card/90 px-3 py-3">
-      <header className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          Character {index + 1} · base look
-        </p>
+    <article className="w-full rounded-xl border border-border/80 bg-card/90 px-4 py-4">
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            Character {index + 1}
+          </p>
+          <div className="inline-flex rounded-lg border border-border p-0.5 text-xs">
+            <button
+              type="button"
+              className={`rounded-md px-2.5 py-1 ${
+                kind === "lead"
+                  ? "bg-foreground text-background"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={() => setKind("lead")}
+            >
+              Lead
+            </button>
+            <button
+              type="button"
+              className={`rounded-md px-2.5 py-1 ${
+                kind === "npc"
+                  ? "bg-foreground text-background"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={() => setKind("npc")}
+            >
+              NPC
+            </button>
+          </div>
+          {kind === "npc" ? (
+            <span className="text-[11px] text-muted-foreground">
+              One outfit · no costume step
+            </span>
+          ) : (
+            <span className="text-[11px] text-muted-foreground">
+              Gray base first · costumes after accept
+            </span>
+          )}
+        </div>
         <Button
           type="button"
           variant="ghost"
@@ -567,245 +677,225 @@ export function CharacterCard({
         </Button>
       </header>
 
-      <div className="space-y-2">
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="block space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              Name
-            </span>
-            <Input
-              value={character.name}
-              className="h-7"
-              onChange={(event) =>
-                onChange(character.id, {
-                  name: event.target.value,
-                  status:
-                    character.status === "accepted" ? "draft" : character.status,
-                })
-              }
-            />
-          </label>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="space-y-2.5">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                Name
+              </span>
+              <Input
+                value={character.name}
+                className="h-8"
+                onChange={(event) =>
+                  onChange(character.id, {
+                    name: event.target.value,
+                    status:
+                      character.status === "accepted"
+                        ? "draft"
+                        : character.status,
+                  })
+                }
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                Short description
+              </span>
+              <Input
+                value={character.shortDescription}
+                className="h-8"
+                onChange={(event) =>
+                  onChange(character.id, {
+                    shortDescription: event.target.value,
+                  })
+                }
+              />
+            </label>
+          </div>
 
-          <label className="block space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              Short description
-            </span>
-            <Input
-              value={character.shortDescription}
-              className="h-7"
-              onChange={(event) =>
-                onChange(character.id, {
-                  shortDescription: event.target.value,
-                })
-              }
-            />
-          </label>
-        </div>
+          <div className="grid gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                Voice preset
+              </span>
+              <select
+                className="flex h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm"
+                value={
+                  (VOICE_PRESETS as readonly string[]).includes(
+                    character.voiceDescription
+                  )
+                    ? character.voiceDescription
+                    : ""
+                }
+                onChange={(event) => {
+                  if (!event.target.value) return;
+                  onChange(character.id, {
+                    voiceDescription: event.target.value,
+                  });
+                }}
+              >
+                <option value="">Custom / pick…</option>
+                {VOICE_PRESETS.map((preset) => (
+                  <option key={preset} value={preset}>
+                    {preset}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                Voice description
+              </span>
+              <Input
+                value={character.voiceDescription}
+                className="h-8"
+                onChange={(event) =>
+                  onChange(character.id, {
+                    voiceDescription: event.target.value,
+                  })
+                }
+              />
+            </label>
+          </div>
 
-        <div className="grid gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
-          <label className="block space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              Voice preset
-            </span>
-            <select
-              className="flex h-7 w-full rounded-lg border border-input bg-transparent px-2 text-sm"
-              value={
-                (VOICE_PRESETS as readonly string[]).includes(
-                  character.voiceDescription
-                )
-                  ? character.voiceDescription
-                  : ""
-              }
-              onChange={(event) => {
-                if (!event.target.value) return;
-                onChange(character.id, {
-                  voiceDescription: event.target.value,
-                });
-              }}
-            >
-              <option value="">Custom / pick…</option>
-              {VOICE_PRESETS.map((preset) => (
-                <option key={preset} value={preset}>
-                  {preset}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              Voice description
-            </span>
-            <Input
-              value={character.voiceDescription}
-              className="h-7"
-              onChange={(event) =>
-                onChange(character.id, {
-                  voiceDescription: event.target.value,
-                })
-              }
-            />
-          </label>
-        </div>
-
-        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_5.5rem]">
           <label className="block space-y-1">
             <span className="text-xs font-medium text-muted-foreground">
               How they look
             </span>
             <Textarea
               value={character.description}
-              className="min-h-16 py-1.5 text-sm"
+              className="min-h-20 py-1.5 text-sm"
               rows={3}
               onChange={(event) =>
                 onChange(character.id, {
                   description: event.target.value,
                   status:
-                    character.status === "accepted" ? "draft" : character.status,
+                    character.status === "accepted"
+                      ? "draft"
+                      : character.status,
                 })
               }
             />
             <p className="text-[11px] text-muted-foreground">
-              Anime default · skip clothes (gray base)
+              {kind === "npc"
+                ? "Face / body / hair. Clothes go below."
+                : "Face / body / hair. Skip clothes — gray base is generated."}
             </p>
           </label>
 
-          <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              Reference
-            </span>
-            {character.referenceImage ? (
-              <button
-                type="button"
-                title="Click to enlarge"
-                onClick={() =>
-                  openImage(
-                    character.referenceImage!,
-                    `${character.name || "Character"} reference`
-                  )
+          {kind === "npc" ? (
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                Outfit
+              </span>
+              <Textarea
+                value={character.outfitDescription}
+                className="min-h-16 py-1.5 text-sm"
+                rows={2}
+                onChange={(event) =>
+                  onChange(character.id, {
+                    outfitDescription: event.target.value,
+                    status:
+                      character.status === "accepted"
+                        ? "draft"
+                        : character.status,
+                  })
                 }
-                className="relative flex aspect-square w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/40"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={character.referenceImage}
-                  alt={`${character.name || "Character"} reference`}
-                  className="size-full object-cover"
-                />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/40 text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted/70"
-              >
-                <span className="flex flex-col items-center gap-1 px-1 text-center text-[10px] leading-tight">
-                  <ImagePlus className="size-4" />
-                  Optional
-                </span>
-              </button>
-            )}
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(event) => {
-                handleReferenceUpload(event.target.files?.[0]);
-                event.target.value = "";
-              }}
-            />
-            {character.referenceImage ? (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
-                  onClick={() => fileRef.current?.click()}
-                >
-                  <ImagePlus className="size-3" />
-                  Replace
-                </button>
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
-                  onClick={() =>
-                    onChange(character.id, { referenceImage: null })
-                  }
-                >
-                  <X className="size-3" />
-                  Clear
-                </button>
-              </div>
-            ) : null}
-          </div>
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Their only clothes — generated with the turnaround.
+              </p>
+            </label>
+          ) : null}
         </div>
 
-        {!showBaseResults && (
-          <Button
-            type="button"
-            size="sm"
-            disabled={!canGenerate}
-            onClick={() => runGenerateBase(1)}
-          >
-            Generate character
-          </Button>
-        )}
-
-        {error && <p className="text-sm text-destructive">{error}</p>}
-      </div>
-
-      {showBaseResults && (
-        <div className="mt-3 space-y-2 border-t border-border/70 pt-3">
+        <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] text-muted-foreground">Gray base</p>
-            <VersionPager
-              index={Math.max(
-                0,
-                takeIndex(character.viewTakes ?? [], character.selectedViewTakeId)
-              )}
-              count={(character.viewTakes ?? []).length}
-              onPrev={() => browseBase(-1)}
-              onNext={() => browseBase(1)}
-            />
+            <p className="text-xs font-medium text-muted-foreground">
+              Turnaround
+            </p>
+            {(character.viewTakes ?? []).length > 1 ? (
+              <VersionPager
+                index={Math.max(
+                  0,
+                  takeIndex(
+                    character.viewTakes ?? [],
+                    character.selectedViewTakeId
+                  )
+                )}
+                count={(character.viewTakes ?? []).length}
+                onPrev={() => browseBase(-1)}
+                onNext={() => browseBase(1)}
+              />
+            ) : null}
           </div>
-          <div className="flex gap-1.5">
+          <div className="grid grid-cols-3 gap-2.5">
             {(["front", "side", "back"] as const).map((view) => (
-              <CharacterViewTile
+              <CharacterViewSlot
                 key={view}
-                size="sm"
-                src={character.views?.[view] ?? null}
-                label={view}
-                loading={character.status === "generating" && !character.views}
-                fileName={`${character.name || "character"}-base-${view}.svg`}
+                src={views[view]}
+                label={VIEW_LABEL[view]}
+                fileName={`${character.name || "character"}-${view}.png`}
+                loading={busyViews.includes(view)}
+                disabled={character.status === "generating"}
+                onUpload={(file) => handleViewUpload(view, file)}
+                onClear={() => clearView(view)}
+                onGenerate={
+                  canGenerate
+                    ? () => runGenerate(Math.max(1, attempt), [view])
+                    : undefined
+                }
               />
             ))}
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {character.status === "generating" ? (
-              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <LoaderCircle className="size-3.5 animate-spin" />
-                Generating…
-              </span>
-            ) : (
-              <>
-                <Button type="button" size="sm" onClick={acceptBase}>
-                  <Check />
-                  Accept
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => runGenerateBase(attempt + 1)}
-                >
-                  <RotateCcw />
-                  Regenerate
-                </Button>
-              </>
-            )}
-          </div>
         </div>
-      )}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+        {character.status === "generating" || busyViews.length > 0 ? (
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            <LoaderCircle className="size-3.5 animate-spin" />
+            Generating…
+          </span>
+        ) : (
+          <>
+            {missing.length > 0 ? (
+              <Button
+                type="button"
+                size="sm"
+                disabled={!canGenerate}
+                onClick={() => runGenerate(1, missing)}
+              >
+                Generate missing ({missing.length})
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant={missing.length > 0 ? "outline" : "default"}
+              disabled={!canGenerate}
+              onClick={() =>
+                runGenerate(missing.length === 0 ? attempt + 1 : 1, [
+                  "front",
+                  "side",
+                  "back",
+                ])
+              }
+            >
+              <RotateCcw />
+              {complete ? "Regenerate all" : "Generate all"}
+            </Button>
+            {complete ? (
+              <Button type="button" size="sm" onClick={acceptBase}>
+                <Check />
+                Accept
+              </Button>
+            ) : null}
+          </>
+        )}
+        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      </div>
     </article>
   );
 }

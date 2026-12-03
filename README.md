@@ -16,7 +16,7 @@ Double-click `Start Shortstage.bat` in the project folder. It uses relative path
 
 | Step | Name | Model | What you do |
 |------|------|-------|-------------|
-| 1 | **Character design** | **Anything V5** (default) or **Flux Dev** | Name each person, look (no clothes), voice. Anime default. Gray-base turnaround, then costumes. Switch models in the top **Models** menu. |
+| 1 | **Character design** | **Anything V5** (default) or **Flux Dev** | Full-width cast cards. Upload and/or generate front/side/back. **Lead** = gray base + costumes; **NPC** = one outfit. Text required; images optional (IP-Adapter). Models menu switches backends. |
 | 2 | **Scene planning** | — | Design each scene: title, description, cast + costume. |
 | 3 | **Generate & edit** | **Vidu Q2** (default) or **MiniMax H3 Max** | Silent acting clips from cast refs. Duration is per-clip; Vidu resolution defaults to **520p** (~480). Switch models in **Models**. |
 | 4 | **Audio & lipsync** | **ElevenLabs v4 TTS** + **SadTalker** (local) | Write the script. Generate builds voice audio + lipsync video per line. |

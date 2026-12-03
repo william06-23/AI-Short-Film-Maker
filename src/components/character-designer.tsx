@@ -41,7 +41,7 @@ export function CharacterDesigner({
   ).length;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
       <header className="space-y-1.5">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-ink">
           Step 1 · Character design
@@ -50,24 +50,23 @@ export function CharacterDesigner({
           Build the cast
         </h1>
         <p className="text-sm text-muted-foreground">
-          Gray base first, costumes after accept.{" "}
-          {characters.length} cast · {acceptedCount} accepted · {doneCount} done
+          Upload or generate front / side / back. Leads get costumes after
+          accept; NPCs keep one outfit. {characters.length} cast ·{" "}
+          {acceptedCount} accepted · {doneCount} done
         </p>
       </header>
 
-      <div>
-        <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
-          {characters.map((character, index) => (
-            <CharacterCard
-              key={character.id}
-              character={character}
-              index={index}
-              canRemove={characters.length > 1}
-              onChange={updateCharacter}
-              onRemove={removeCharacter}
-            />
-          ))}
-        </div>
+      <div className="flex flex-col gap-4">
+        {characters.map((character, index) => (
+          <CharacterCard
+            key={character.id}
+            character={character}
+            index={index}
+            canRemove={characters.length > 1}
+            onChange={updateCharacter}
+            onRemove={removeCharacter}
+          />
+        ))}
       </div>
 
       <div className="flex justify-end border-t border-dashed border-border pt-3">

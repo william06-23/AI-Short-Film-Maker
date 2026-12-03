@@ -47,7 +47,24 @@ if not exist ".env.local" (
   )
 )
 
+REM Auto-wire SadTalker if a Williams AI Project checkout exists.
+for %%D in (
+  "%USERPROFILE%\Williams_AI_Project\SadTalker"
+  "%USERPROFILE%\Williams\Williams_AI_Project\SadTalker"
+  "%USERPROFILE%\Documents\Williams_AI_Project\SadTalker"
+  "%USERPROFILE%\Williams_AI_Projects\SadTalker"
+) do (
+  if exist "%%~D\" (
+    findstr /b /c:"SADTALKER_ROOT=" ".env.local" >nul 2>nul
+    if errorlevel 1 (
+      echo SADTALKER_ROOT=%%~D>> ".env.local"
+      echo Linked SadTalker at %%~D
+    )
+  )
+)
+
 echo Starting Shortstage at http://127.0.0.1:3847
+echo Character/video: fal cloud · Lipsync: local SadTalker if SADTALKER_ROOT is set
 start "" "http://127.0.0.1:3847"
 call npm run dev
 pause

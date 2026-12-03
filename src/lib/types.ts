@@ -8,14 +8,19 @@ export type PipelineStepId =
   | "export";
 
 export type CharacterViews = {
-  front: string;
-  side: string;
-  back: string;
+  front: string | null;
+  side: string | null;
+  back: string | null;
 };
+
+export type CharacterViewKey = keyof CharacterViews;
 
 export type CharacterStatus = "draft" | "generating" | "preview" | "accepted";
 
 export type CostumeStatus = "draft" | "generating" | "preview" | "accepted";
+
+/** Lead = gray base + costumes. NPC = one outfit, no costume step. */
+export type CharacterKind = "lead" | "npc";
 
 export type CharacterCostume = {
   id: string;
@@ -33,14 +38,17 @@ export type CharacterPhase = "designing" | "costuming" | "done";
 export type Character = {
   id: string;
   name: string;
-  /** Body / face look used for generation. Do not include clothes. */
+  kind: CharacterKind;
+  /** Body / face look used for generation. Leads: skip clothes. NPCs: look only; clothes go in outfitDescription. */
   description: string;
+  /** NPC / single-outfit clothes. Ignored for leads (they use gray base + costumes). */
+  outfitDescription: string;
   /** Short note shown on the cast card; not used for generation. */
   shortDescription: string;
   /** How they should sound for later audio / lipsync. */
   voiceDescription: string;
   referenceImage: string | null;
-  /** Currently selected base turnaround in plain medium-gray clothes. */
+  /** Turnaround slots — upload and/or generate per angle. */
   views: CharacterViews | null;
   viewTakes: GenerationTake<CharacterViews>[];
   selectedViewTakeId: string | null;

@@ -38,14 +38,23 @@ export function migrateCharacter(character: Character): Character {
         : [];
   const selectedViewTakeId =
     character.selectedViewTakeId ?? viewTakes.at(-1)?.id ?? null;
+  const views =
+    viewTakes.find((take) => take.id === selectedViewTakeId)?.value ??
+    character.views ??
+    null;
   return {
     ...character,
+    kind: character.kind === "npc" ? "npc" : "lead",
+    outfitDescription: character.outfitDescription ?? "",
     viewTakes,
     selectedViewTakeId,
-    views:
-      viewTakes.find((take) => take.id === selectedViewTakeId)?.value ??
-      character.views ??
-      null,
+    views: views
+      ? {
+          front: views.front ?? null,
+          side: views.side ?? null,
+          back: views.back ?? null,
+        }
+      : { front: null, side: null, back: null },
     costumes: (character.costumes ?? []).map(migrateCostume),
   };
 }

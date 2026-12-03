@@ -105,12 +105,18 @@ export function SceneCastPicker({
                   updateCostume(entry.characterId, event.target.value)
                 }
               >
-                <option value="base">Base gray clothes</option>
-                {costumes.map((costume) => (
-                  <option key={costume.id} value={costume.id}>
-                    {costume.description.trim() || "Costume"}
-                  </option>
-                ))}
+                <option value="base">
+                  {character.kind === "npc"
+                    ? character.outfitDescription.trim() || "NPC outfit"
+                    : "Base gray clothes"}
+                </option>
+                {character.kind !== "npc"
+                  ? costumes.map((costume) => (
+                      <option key={costume.id} value={costume.id}>
+                        {costume.description.trim() || "Costume"}
+                      </option>
+                    ))
+                  : null}
               </select>
 
               <Button

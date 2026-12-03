@@ -1,8 +1,10 @@
 import type {
   Character,
   CharacterCostume,
+  CharacterViewKey,
   CharacterViews,
 } from "@/lib/types";
+import { emptyViews, mergeViews } from "@/lib/character-views";
 import { falFetchInit } from "@/lib/fal-client";
 import {
   mediaToDataUriOrNull,
@@ -23,11 +25,13 @@ export function createCharacter(id?: string): Character {
   return {
     id: id ?? crypto.randomUUID(),
     name: "",
+    kind: "lead",
     description: "",
+    outfitDescription: "",
     shortDescription: "",
     voiceDescription: "",
     referenceImage: null,
-    views: null,
+    views: emptyViews(),
     viewTakes: [],
     selectedViewTakeId: null,
     status: "draft",
@@ -108,40 +112,35 @@ function buildViewSvg(options: {
 
 async function sampleCharacterViews(
   character: Character,
-  attempt: number
-): Promise<CharacterViews> {
+  attempt: number,
+  keys: CharacterViewKey[] = ["front", "side", "back"]
+): Promise<Partial<CharacterViews>> {
   await generationDelay(900 + attempt * 120);
   const lookLine = character.description.trim() || "No look notes yet";
-
-  return {
-    front: buildViewSvg({
-      name: character.name,
-      lookLine,
-      view: "Front",
-      attempt,
-      clothesLabel: "Base · medium gray clothes",
-      clothesColor: "#8a8a8a",
-      clothesColorDark: "#6e6e6e",
-    }),
-    side: buildViewSvg({
-      name: character.name,
-      lookLine,
-      view: "Side",
-      attempt,
-      clothesLabel: "Base · medium gray clothes",
-      clothesColor: "#8a8a8a",
-      clothesColorDark: "#6e6e6e",
-    }),
-    back: buildViewSvg({
-      name: character.name,
-      lookLine,
-      view: "Back",
-      attempt,
-      clothesLabel: "Base · medium gray clothes",
-      clothesColor: "#8a8a8a",
-      clothesColorDark: "#6e6e6e",
-    }),
+  const npc = character.kind === "npc";
+  const clothesLabel = npc
+    ? character.outfitDescription.trim() || "NPC outfit"
+    : "Base · medium gray clothes";
+  const clothesColor = npc ? "#5a7a9a" : "#8a8a8a";
+  const clothesColorDark = npc ? "#3f5a74" : "#6e6e6e";
+  const label: Record<CharacterViewKey, "Front" | "Side" | "Back"> = {
+    front: "Front",
+    side: "Side",
+    back: "Back",
   };
+  const out: Partial<CharacterViews> = {};
+  for (const key of keys) {
+    out[key] = buildViewSvg({
+      name: character.name,
+      lookLine,
+      view: label[key],
+      attempt,
+      clothesLabel,
+      clothesColor,
+      clothesColorDark,
+    });
+  }
+  return out;
 }
 
 async function sampleCostumeViews(
@@ -189,15 +188,20 @@ async function sampleCostumeViews(
   };
 }
 
-async function stashViews(views: CharacterViews): Promise<CharacterViews> {
-  return {
-    front: await stashMedia(views.front),
-    side: await stashMedia(views.side),
-    back: await stashMedia(views.back),
-  };
+async function stashPartialViews(
+  views: Partial<CharacterViews>
+): Promise<Partial<CharacterViews>> {
+  const out: Partial<CharacterViews> = {};
+  for (const key of ["front", "side", "back"] as const) {
+    const value = views[key];
+    if (value) out[key] = await stashMedia(value);
+  }
+  return out;
 }
 
-async function requestViews(body: Record<string, unknown>): Promise<CharacterViews> {
+async function requestViews(
+  body: Record<string, unknown>
+): Promise<Partial<CharacterViews>> {
   const res = await fetch(
     "/api/generate/character",
     falFetchInit({
@@ -207,7 +211,7 @@ async function requestViews(body: Record<string, unknown>): Promise<CharacterVie
     })
   );
   const data = (await res.json()) as {
-    views?: CharacterViews;
+    views?: Partial<CharacterViews>;
     error?: string;
     message?: string;
   };
@@ -221,27 +225,44 @@ async function requestViews(body: Record<string, unknown>): Promise<CharacterVie
     }
     throw new Error(data.message || data.error || "Character generation failed");
   }
-  return stashViews(data.views);
+  return stashPartialViews(data.views);
 }
 
-/** Base character always wears plain medium-gray clothes. Uses Flux Dev (+ IP-Adapter when a reference is set). */
+/** Generate selected turnaround angles. Leads = gray base; NPCs = clothed. */
 export async function generateCharacterViews(
   character: Character,
-  attempt = 1
+  attempt = 1,
+  generateViews: CharacterViewKey[] = ["front", "side", "back"]
 ): Promise<CharacterViews> {
+  const keys = generateViews.length
+    ? generateViews
+    : (["front", "side", "back"] as CharacterViewKey[]);
+
   if (isTestModeEnabled()) {
-    return sampleCharacterViews(character, attempt);
+    const generated = await sampleCharacterViews(character, attempt, keys);
+    return mergeViews(character.views, generated);
   }
 
   try {
-    return await requestViews({
+    const existing: Record<string, string | null> = {
+      front: await mediaToDataUriOrNull(character.views?.front ?? null),
+      side: await mediaToDataUriOrNull(character.views?.side ?? null),
+      back: await mediaToDataUriOrNull(character.views?.back ?? null),
+    };
+    const generated = await requestViews({
       name: character.name,
       description: character.description,
-      referenceImage: await mediaToDataUriOrNull(character.referenceImage),
-      mode: "base",
+      referenceImage: await mediaToDataUriOrNull(
+        character.views?.front ?? character.referenceImage
+      ),
+      mode: character.kind === "npc" ? "npc" : "base",
+      costumeDescription: character.outfitDescription,
+      existingViews: existing,
+      generateViews: keys,
       attempt,
       imageModel: getImageModelPref(),
     });
+    return mergeViews(character.views, generated);
   } catch (error) {
     if (
       error instanceof Error &&
@@ -276,16 +297,18 @@ export async function generateCostumeViews(
   }
 
   try {
-    return await requestViews({
+    const generated = await requestViews({
       name: character.name,
       description: character.description,
       referenceImage: await mediaToDataUriOrNull(character.referenceImage),
       baseFrontUrl: await mediaToDataUriOrNull(character.views?.front ?? null),
       mode: "costume",
       costumeDescription: costume.description,
+      generateViews: ["front", "side", "back"],
       attempt,
       imageModel: getImageModelPref(),
     });
+    return mergeViews(null, generated);
   } catch (error) {
     if (
       error instanceof Error &&

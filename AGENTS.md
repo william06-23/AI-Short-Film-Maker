@@ -39,10 +39,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Models (wired)
 
-- Image default: **Anything V5** (`genai-archive/anything-v5` via `fal-ai/lora`); alt **Flux Dev/General**.
+- Image default: **Anything V5** (HF safetensors via `fal-ai/lora`); alt **Flux Dev/General**. Accepts **text + optional per-view / reference images** (IP-Adapter when an image is present).
 - Video default: **Vidu Q2** (`fal-ai/vidu/q2/reference-to-video`, default res `520p`); alt **MiniMax H3 Max**.
-- TTS: ElevenLabs v4 · Lipsync: local SadTalker.
+- TTS: ElevenLabs v4 · Lipsync: local SadTalker (CUDA on the user’s machine via `SADTALKER_ROOT`).
+- Character/video inference runs on **fal cloud GPUs**, not the local Williams venv. Local CUDA is lipsync-only.
 - UI prefs: `src/components/model-settings.tsx` + `src/lib/model-prefs.ts`.
+- Leads vs NPCs + per-view upload/generate: `src/components/character-card.tsx`.
 
 | Step | Endpoint | Code |
 |------|----------|------|
