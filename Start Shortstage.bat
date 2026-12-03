@@ -17,6 +17,18 @@ if not exist "package.json" (
   exit /b 1
 )
 
+rem If this folder is a git checkout, pull latest before starting.
+where git >nul 2>nul
+if not errorlevel 1 (
+  if exist ".git\" (
+    echo Updating from GitHub...
+    git pull --ff-only origin main
+    if errorlevel 1 (
+      echo git pull failed — starting with your current local files.
+    )
+  )
+)
+
 if not exist "node_modules\" (
   echo Installing dependencies...
   call npm install
@@ -25,6 +37,9 @@ if not exist "node_modules\" (
     pause
     exit /b 1
   )
+) else (
+  rem Keep deps in sync after pulls that change package-lock.json
+  call npm install --prefer-offline
 )
 
 if not exist ".env.local" (
