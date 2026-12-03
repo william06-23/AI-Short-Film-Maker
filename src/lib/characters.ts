@@ -8,6 +8,7 @@ import {
   mediaToDataUriOrNull,
   stashMedia,
 } from "@/lib/local-media";
+import { getImageModelPref } from "@/lib/model-prefs";
 import { isTestModeEnabled, generationDelay } from "@/lib/test-mode";
 
 export const VOICE_PRESETS = [
@@ -239,6 +240,7 @@ export async function generateCharacterViews(
       referenceImage: await mediaToDataUriOrNull(character.referenceImage),
       mode: "base",
       attempt,
+      imageModel: getImageModelPref(),
     });
   } catch (error) {
     if (
@@ -282,6 +284,7 @@ export async function generateCostumeViews(
       mode: "costume",
       costumeDescription: costume.description,
       attempt,
+      imageModel: getImageModelPref(),
     });
   } catch (error) {
     if (

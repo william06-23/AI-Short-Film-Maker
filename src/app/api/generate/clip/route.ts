@@ -14,6 +14,12 @@ import {
   uploadMediaUrl,
   type FalFile,
 } from "@/lib/fal-server";
+import {
+  parseVideoModel,
+  parseViduResolution,
+  VIDEO_MODELS,
+  VIDU_DURATIONS,
+} from "@/lib/generation-models";
 import { withAnimeStyle } from "@/lib/style";
 
 type Body = {
@@ -21,6 +27,8 @@ type Body = {
   durationSec?: number;
   referenceImageUrls?: string[];
   firstFrameUrl?: string | null;
+  videoModel?: string;
+  resolution?: string;
 };
 
 export async function POST(request: Request) {
@@ -39,12 +47,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "prompt is required" }, { status: 400 });
     }
 
-    const duration = Math.min(
-      15,
-      Math.max(2, Number(body.durationSec ?? 5) || 5)
-    );
+    const videoModel = parseVideoModel(body.videoModel);
+    const resolution = parseViduResolution(body.resolution);
 
-    const rawRefs = (body.referenceImageUrls ?? []).filter(Boolean).slice(0, 6);
+    const requested = Number(body.durationSec ?? 4) || 4;
+    const duration =
+      videoModel === VIDEO_MODELS.viduQ2
+        ? Math.min(
+            8,
+            Math.max(
+              1,
+              (VIDU_DURATIONS as readonly number[]).includes(requested)
+                ? requested
+                : Math.round(requested)
+            )
+          )
+        : Math.min(15, Math.max(2, requested));
+
+    const maxRefs = videoModel === VIDEO_MODELS.viduQ2 ? 7 : 6;
+    const rawRefs = (body.referenceImageUrls ?? [])
+      .filter(Boolean)
+      .slice(0, maxRefs);
     for (const [index, url] of rawRefs.entries()) {
       assertDataUriOrEmpty(url, `referenceImageUrls[${index}]`);
     }
@@ -60,8 +83,23 @@ export async function POST(request: Request) {
     );
 
     let image_url: string | undefined;
-    if (firstFrame) {
+    if (firstFrame && videoModel === VIDEO_MODELS.minimax) {
       image_url = await uploadMediaUrl(auth.client, firstFrame, "first-frame");
+    }
+
+    // Vidu requires at least one reference image.
+    if (
+      videoModel === VIDEO_MODELS.viduQ2 &&
+      reference_image_urls.length === 0
+    ) {
+      return NextResponse.json(
+        {
+          error: "missing_reference",
+          message:
+            "Vidu Q2 needs at least one cast reference image. Accept a character first.",
+        },
+        { status: 400 }
+      );
     }
 
     const refLines =
@@ -77,6 +115,34 @@ export async function POST(request: Request) {
           : "Silent anime acting only — no dialogue, no subtitles, no on-screen text.",
       ].join("\n")
     );
+
+    if (videoModel === VIDEO_MODELS.viduQ2) {
+      const data = await falSubscribe<
+        Record<string, unknown>,
+        { video: FalFile }
+      >(auth.client, FAL_MODELS.viduQ2Ref2Video, {
+        prompt: fullPrompt.slice(0, 3000),
+        reference_image_urls,
+        duration,
+        resolution,
+        aspect_ratio: "16:9",
+        movement_amplitude: "auto",
+        enable_safety_checker: true,
+        bgm: false,
+      });
+
+      const videoUrl = data.video?.url;
+      if (!videoUrl) throw new Error("Vidu Q2 returned no video");
+
+      return NextResponse.json({
+        provider: FAL_MODELS.viduQ2Ref2Video,
+        videoModel,
+        resolution,
+        authSource: auth.source,
+        mediaUrl: videoUrl,
+        durationSec: duration,
+      });
+    }
 
     const data = await falSubscribe<
       Record<string, unknown>,
@@ -99,6 +165,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       provider: FAL_MODELS.minimaxRef2Video,
+      videoModel,
       authSource: auth.source,
       mediaUrl: videoUrl,
       durationSec: duration,

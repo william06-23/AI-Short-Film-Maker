@@ -39,10 +39,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Models (wired)
 
+- Image default: **Anything V5** (`genai-archive/anything-v5` via `fal-ai/lora`); alt **Flux Dev/General**.
+- Video default: **Vidu Q2** (`fal-ai/vidu/q2/reference-to-video`, default res `520p`); alt **MiniMax H3 Max**.
+- TTS: ElevenLabs v4 · Lipsync: local SadTalker.
+- UI prefs: `src/components/model-settings.tsx` + `src/lib/model-prefs.ts`.
+
 | Step | Endpoint | Code |
 |------|----------|------|
-| Characters / costumes | `fal-ai/flux/dev` or `fal-ai/flux-general` + IP-Adapter | `api/generate/character` |
-| Silent clips | `minimax/h3-max/reference-to-video` | `api/generate/clip` |
+| Characters / costumes | Anything V5 via `fal-ai/lora` (default) or Flux Dev/General | `api/generate/character` |
+| Silent clips | Vidu Q2 (default) or MiniMax H3 Max | `api/generate/clip` |
 | Voice | `elevenlabs/tts/eleven-v4` | `api/generate/tts` |
 | Lipsync | Local SadTalker | `api/generate/lipsync` + `scripts/sadtalker_infer.py` |
 

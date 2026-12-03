@@ -5,14 +5,37 @@ import { createFalClient, type FalClient } from "@fal-ai/client";
 export const FAL_MODELS = {
   fluxDev: "fal-ai/flux/dev",
   fluxGeneral: "fal-ai/flux-general",
+  /** SD1.5 + custom checkpoint / IP-Adapter (Anything V5). */
+  sdLora: "fal-ai/lora",
   minimaxRef2Video: "minimax/h3-max/reference-to-video",
+  viduQ2Ref2Video: "fal-ai/vidu/q2/reference-to-video",
   elevenLabsV4: "elevenlabs/tts/eleven-v4",
+} as const;
+
+/** Hugging Face Anything V5 (diffusers + single-file weights). */
+export const ANYTHING_V5 = {
+  modelName: "genai-archive/anything-v5",
+  modelUrl:
+    "https://huggingface.co/genai-archive/anything-v5/resolve/main/anything-v5.safetensors",
+  clipSkip: 2,
+  guidanceScale: 7,
+  steps: 28,
 } as const;
 
 /** XLabs Flux IP-Adapter defaults used by fal-ai/flux-general. */
 export const FLUX_IP_ADAPTER = {
   path: "XLabs-AI/flux-ip-adapter",
   image_encoder_path: "openai/clip-vit-large-patch14",
+  scale: 0.75,
+} as const;
+
+/** SD1.5 IP-Adapter for fal-ai/lora + Anything V5 identity lock. */
+export const SD15_IP_ADAPTER = {
+  path: "h94/IP-Adapter",
+  model_subfolder: "models",
+  weight_name: "ip-adapter_sd15.bin",
+  image_encoder_path: "h94/IP-Adapter",
+  image_encoder_subfolder: "models/image_encoder",
   scale: 0.75,
 } as const;
 

@@ -1,10 +1,15 @@
 import type { Character, Scene, SceneClip } from "@/lib/types";
 import { falFetchInit } from "@/lib/fal-client";
+import { DEFAULT_CLIP_DURATION_SEC } from "@/lib/generation-models";
 import { mediaToDataUri, stashMedia } from "@/lib/local-media";
+import {
+  getVideoModelPref,
+  getViduResolutionPref,
+} from "@/lib/model-prefs";
 import { withAnimeStyle } from "@/lib/style";
 import { isTestModeEnabled, generationDelay } from "@/lib/test-mode";
 
-export const CLIP_DURATION_SEC = 5;
+export const CLIP_DURATION_SEC = DEFAULT_CLIP_DURATION_SEC;
 
 export function createClip(
   scene: Scene,
@@ -254,6 +259,8 @@ export async function generateClipMedia(
           referenceImageUrls: inlineRefs,
           firstFrameUrl: inlineFirst,
           attempt,
+          videoModel: getVideoModelPref(),
+          resolution: getViduResolutionPref(),
         }),
       })
     );

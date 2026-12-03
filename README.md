@@ -16,10 +16,10 @@ Double-click `Start Shortstage.bat` in the project folder. It uses relative path
 
 | Step | Name | Model | What you do |
 |------|------|-------|-------------|
-| 1 | **Character design** | **Flux Dev** (+ IP-Adapter via Flux General) | Name each person, short card note, look (no clothes), voice. Defaults to **anime style**. Generate base turnaround in **medium-gray clothes**. Accept, then add **costumes** (base pictures are IP-Adapter references). Click any still to enlarge. **Done** collapses the finished cast card. |
+| 1 | **Character design** | **Anything V5** (default) or **Flux Dev** | Name each person, look (no clothes), voice. Anime default. Gray-base turnaround, then costumes. Switch models in the top **Models** menu. |
 | 2 | **Scene planning** | — | Design each scene: title, description, cast + costume. |
-| 3 | **Generate & edit** | **MiniMax H3 Max** reference-to-video | Auto-suggested ~5s silent acting clips with cast/costume reference images. Generate / accept / regenerate / trim / cut. Timeline plays that scene’s clips. |
-| 4 | **Audio & lipsync** | **ElevenLabs v4 TTS** + **SadTalker** (local) | Write the script. Generate builds voice audio + lipsync video per line. Original clips stay untouched. |
+| 3 | **Generate & edit** | **Vidu Q2** (default) or **MiniMax H3 Max** | Silent acting clips from cast refs. Duration is per-clip; Vidu resolution defaults to **520p** (~480). Switch models in **Models**. |
+| 4 | **Audio & lipsync** | **ElevenLabs v4 TTS** + **SadTalker** (local) | Write the script. Generate builds voice audio + lipsync video per line. |
 | 5 | **Export** | — | Watch the finished cut. Download is still a sample manifest until real render is wired. |
 
 **Test mode** (top right): when on, every generate finishes instantly with sample output (no API calls).

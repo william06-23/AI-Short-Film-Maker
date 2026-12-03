@@ -9,12 +9,15 @@ import {
   readJsonBody,
 } from "@/lib/api-guard";
 import {
+  ANYTHING_V5,
   FAL_MODELS,
   FLUX_IP_ADAPTER,
+  SD15_IP_ADAPTER,
   falSubscribe,
   uploadMediaUrl,
   type FalFile,
 } from "@/lib/fal-server";
+import { IMAGE_MODELS, parseImageModel } from "@/lib/generation-models";
 import { withAnimeStyle } from "@/lib/style";
 
 type Body = {
@@ -25,6 +28,7 @@ type Body = {
   costumeDescription?: string;
   baseFrontUrl?: string | null;
   attempt?: number;
+  imageModel?: string;
 };
 
 type ViewKey = "front" | "side" | "back";
@@ -69,7 +73,6 @@ function viewPrompt(opts: {
 
 export async function POST(request: Request) {
   try {
-    // Character starts up to 3 fal jobs (front, then side+back).
     const auth = await requireFalAccess(request, 3);
     if (!auth.ok) return auth.response;
     const { client, rateKey, source: authSource } = auth;
@@ -89,6 +92,7 @@ export async function POST(request: Request) {
       "costumeDescription"
     );
     const attempt = Math.min(50, Math.max(1, Number(body.attempt ?? 1) || 1));
+    const imageModel = parseImageModel(body.imageModel);
 
     if (!name || !description) {
       return NextResponse.json(
@@ -136,55 +140,96 @@ export async function POST(request: Request) {
         view,
       });
       const seed = attempt * 1000 + index * 17;
+      const lockedPrompt =
+        view === "front"
+          ? prompt
+          : `${prompt} Match identity, proportions, hair, and outfit to the provided front-view reference.`;
 
-      if (supportImageUrl) {
+      if (imageModel === IMAGE_MODELS.flux) {
+        if (supportImageUrl) {
+          const data = await falSubscribe<
+            Record<string, unknown>,
+            { images: FalFile[] }
+          >(client, FAL_MODELS.fluxGeneral, {
+            prompt: lockedPrompt,
+            image_size: "portrait_4_3",
+            num_images: 1,
+            num_inference_steps: 28,
+            guidance_scale: 3.5,
+            output_format: "jpeg",
+            seed,
+            ip_adapters: [
+              {
+                ...FLUX_IP_ADAPTER,
+                image_url: supportImageUrl,
+                scale: view === "front" ? FLUX_IP_ADAPTER.scale : 0.85,
+              },
+            ],
+            use_real_cfg: true,
+          });
+          const url = data.images?.[0]?.url;
+          if (!url) throw new Error("Flux General returned no image");
+          return url;
+        }
+
         const data = await falSubscribe<
           Record<string, unknown>,
           { images: FalFile[] }
-        >(client, FAL_MODELS.fluxGeneral, {
-          prompt:
-            view === "front"
-              ? prompt
-              : `${prompt} Match identity, proportions, hair, and outfit to the provided front-view reference.`,
+        >(client, FAL_MODELS.fluxDev, {
+          prompt,
           image_size: "portrait_4_3",
           num_images: 1,
           num_inference_steps: 28,
           guidance_scale: 3.5,
           output_format: "jpeg",
           seed,
-          ip_adapters: [
-            {
-              ...FLUX_IP_ADAPTER,
-              image_url: supportImageUrl,
-              // Slightly stronger lock for side/back so they stay on-model with front.
-              scale: view === "front" ? FLUX_IP_ADAPTER.scale : 0.85,
-            },
-          ],
-          use_real_cfg: true,
         });
         const url = data.images?.[0]?.url;
-        if (!url) throw new Error("Flux General returned no image");
+        if (!url) throw new Error("Flux Dev returned no image");
         return url;
+      }
+
+      // Default: Anything V5 via fal-ai/lora
+      const anythingInput: Record<string, unknown> = {
+        model_name: ANYTHING_V5.modelName,
+        prompt: lockedPrompt,
+        negative_prompt:
+          "photorealistic, 3d render, low quality, blurry, deformed, extra limbs, watermark, text, collage",
+        image_size: "portrait_4_3",
+        num_images: 1,
+        num_inference_steps: ANYTHING_V5.steps,
+        guidance_scale: ANYTHING_V5.guidanceScale,
+        clip_skip: ANYTHING_V5.clipSkip,
+        scheduler: "Euler A",
+        image_format: "jpeg",
+        seed,
+        enable_safety_checker: true,
+      };
+
+      if (supportImageUrl) {
+        anythingInput.image_encoder_path = SD15_IP_ADAPTER.image_encoder_path;
+        anythingInput.image_encoder_subfolder =
+          SD15_IP_ADAPTER.image_encoder_subfolder;
+        anythingInput.ip_adapter = [
+          {
+            path: SD15_IP_ADAPTER.path,
+            model_subfolder: SD15_IP_ADAPTER.model_subfolder,
+            weight_name: SD15_IP_ADAPTER.weight_name,
+            ip_adapter_image_url: supportImageUrl,
+            scale: view === "front" ? SD15_IP_ADAPTER.scale : 0.85,
+          },
+        ];
       }
 
       const data = await falSubscribe<
         Record<string, unknown>,
         { images: FalFile[] }
-      >(client, FAL_MODELS.fluxDev, {
-        prompt,
-        image_size: "portrait_4_3",
-        num_images: 1,
-        num_inference_steps: 28,
-        guidance_scale: 3.5,
-        output_format: "jpeg",
-        seed,
-      });
+      >(client, FAL_MODELS.sdLora, anythingInput);
       const url = data.images?.[0]?.url;
-      if (!url) throw new Error("Flux Dev returned no image");
+      if (!url) throw new Error("Anything V5 returned no image");
       return url;
     }
 
-    // Front first, then side/back with the new front as IP-Adapter support.
     const front = await generateView("front", 0, seedReferenceUrl);
     const [side, back] = await Promise.all([
       generateView("side", 1, front),
@@ -192,9 +237,13 @@ export async function POST(request: Request) {
     ]);
 
     return NextResponse.json({
-      provider: seedReferenceUrl
-        ? FAL_MODELS.fluxGeneral
-        : FAL_MODELS.fluxDev,
+      provider:
+        imageModel === IMAGE_MODELS.flux
+          ? seedReferenceUrl
+            ? FAL_MODELS.fluxGeneral
+            : FAL_MODELS.fluxDev
+          : ANYTHING_V5.modelName,
+      imageModel,
       authSource,
       views: { front, side, back },
     });

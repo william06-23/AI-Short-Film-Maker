@@ -7,6 +7,7 @@ import { CharacterDesigner } from "@/components/character-designer";
 import { ExportStudio } from "@/components/export-studio";
 import { FalKeyPanel } from "@/components/fal-key-panel";
 import { ImageLightboxProvider } from "@/components/image-lightbox";
+import { ModelSettings } from "@/components/model-settings";
 import { PipelineSidebar } from "@/components/pipeline-sidebar";
 import { ProduceStudio } from "@/components/produce-studio";
 import { ScenePlanner } from "@/components/scene-planner";
@@ -178,6 +179,7 @@ export function FilmStudio() {
             ) : (
               <p className="text-[11px] text-muted-foreground">Saved locally</p>
             )}
+            <ModelSettings />
             <FalKeyPanel />
             <TestModeToggle
               enabled={testMode}

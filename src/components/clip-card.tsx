@@ -15,6 +15,7 @@ import { VersionPager } from "@/components/version-pager";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { generateClipMedia, keptDurationSec } from "@/lib/clips";
+import { VIDU_DURATIONS } from "@/lib/generation-models";
 import type { Character, Scene, SceneClip } from "@/lib/types";
 import {
   appendTake,
@@ -170,6 +171,35 @@ export function ClipCard({
               })
             }
           />
+
+          <label
+            className="flex items-center gap-2 text-[11px] text-muted-foreground"
+            onClick={(event) => event.stopPropagation()}
+          >
+            Duration
+            <select
+              className="h-7 rounded-lg border border-input bg-transparent px-2 text-xs text-foreground"
+              value={clip.durationSec}
+              onChange={(event) => {
+                const next = Number(event.target.value) || clip.durationSec;
+                onChange(clip.id, {
+                  durationSec: next,
+                  trimStartSec: 0,
+                  trimEndSec: next,
+                });
+              }}
+            >
+              {VIDU_DURATIONS.map((sec) => (
+                <option key={sec} value={sec}>
+                  {sec}s
+                </option>
+              ))}
+              {/* MiniMax allows a bit longer; keep extras available */}
+              <option value={10}>10s</option>
+              <option value={12}>12s</option>
+              <option value={15}>15s</option>
+            </select>
+          </label>
 
           <div
             className="flex flex-wrap items-center gap-1.5"
