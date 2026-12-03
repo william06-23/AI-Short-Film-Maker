@@ -19,9 +19,7 @@ export function PipelineSidebar({
         <p className="font-heading text-xl tracking-tight text-sidebar-foreground">
           Shortstage
         </p>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          ~10-minute short films
-        </p>
+        <p className="mt-1 text-xs text-muted-foreground">Short films</p>
       </div>
 
       <nav aria-label="Film pipeline" className="flex-1 overflow-y-auto px-2 py-3">
@@ -71,8 +69,8 @@ export function PipelineSidebar({
         </ol>
       </nav>
 
-      <div className="border-t border-sidebar-border px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">
-        All five steps are live. Jump back anytime — later steps reuse earlier work.
+      <div className="border-t border-sidebar-border px-4 py-3 text-[11px] text-muted-foreground">
+        Jump steps anytime.
       </div>
     </aside>
   );

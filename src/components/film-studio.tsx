@@ -176,9 +176,7 @@ export function FilmStudio() {
             {saveNote ? (
               <p className="text-[11px] text-muted-foreground">{saveNote}</p>
             ) : (
-              <p className="text-[11px] text-muted-foreground">
-                Project + media saved in this browser
-              </p>
+              <p className="text-[11px] text-muted-foreground">Saved locally</p>
             )}
             <FalKeyPanel />
             <TestModeToggle

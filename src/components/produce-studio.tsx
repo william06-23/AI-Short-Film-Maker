@@ -253,15 +253,10 @@ export function ProduceStudio({
                         {selectedScene.title.trim() || "Untitled scene"}
                       </h2>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Scene length:{" "}
-                        <span className="font-medium text-foreground">
-                          {sceneSeconds.toFixed(1)}s
-                        </span>
+                        {sceneSeconds.toFixed(1)}s
                         {timelineSeconds > 0
-                          ? ` · timeline kept ${timelineSeconds.toFixed(1)}s`
+                          ? ` · timeline ${timelineSeconds.toFixed(1)}s`
                           : ""}
-                        {" · "}
-                        spoken lines come in Step 4.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -274,7 +269,7 @@ export function ProduceStudio({
                         onClick={rebuildStoryboard}
                         className="rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
                       >
-                        Rebuild suggestions
+                        Rebuild
                       </button>
                     </div>
                   </div>
@@ -284,7 +279,7 @@ export function ProduceStudio({
                   <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
                     {clips.length === 0 ? (
                       <p className="text-sm text-muted-foreground">
-                        No clips yet. Add a clip or rebuild suggestions.
+                        No clips yet.
                       </p>
                     ) : (
                       clips.map((clip) => (
@@ -337,7 +332,7 @@ export function ProduceStudio({
                             />
                           ) : (
                             <div className="flex aspect-video items-center justify-center text-xs text-muted-foreground">
-                              Select or play a generated clip
+                              No clip selected
                             </div>
                           )}
                         </div>
@@ -353,7 +348,7 @@ export function ProduceStudio({
               </>
             ) : (
               <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
-                Design at least one scene in Step 2, then come back here.
+                Add a scene in Step 2 first.
               </div>
             )}
           </section>

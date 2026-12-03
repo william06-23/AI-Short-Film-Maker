@@ -42,30 +42,20 @@ export function CharacterDesigner({
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-      <header className="space-y-2">
+      <header className="space-y-1.5">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-ink">
           Step 1 · Character design
         </p>
         <h1 className="font-heading text-3xl tracking-tight text-foreground sm:text-4xl">
-          Build the cast first
+          Build the cast
         </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Generate each person in plain medium-gray clothes first. After you
-          accept the base, add costumes — the base pictures are passed in
-          automatically. Use Done when you want to see the finished card.
-        </p>
-        <p className="rounded-xl border border-amber-ink/20 bg-accent/50 px-3 py-2 text-sm text-foreground/80">
-          You can always come back here later — scenes keep using whoever you
-          already accepted.
-        </p>
         <p className="text-sm text-muted-foreground">
-          {characters.length} character{characters.length === 1 ? "" : "s"} ·{" "}
-          {acceptedCount} base accepted · {doneCount} marked done
+          Gray base first, costumes after accept.{" "}
+          {characters.length} cast · {acceptedCount} accepted · {doneCount} done
         </p>
       </header>
 
       <div>
-        <h2 className="font-heading mb-2 text-xl tracking-tight">Cast</h2>
         <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
           {characters.map((character, index) => (
             <CharacterCard
@@ -80,10 +70,7 @@ export function CharacterDesigner({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-border pt-3">
-        <p className="text-sm text-muted-foreground">
-          Aim to keep about three cast cards visible at once.
-        </p>
+      <div className="flex justify-end border-t border-dashed border-border pt-3">
         <Button type="button" size="sm" onClick={addCharacter}>
           <Plus />
           Add character

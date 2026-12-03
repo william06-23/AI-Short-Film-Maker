@@ -232,7 +232,7 @@ export function CharacterCard({
         </div>
 
         <p className="mt-2 text-[11px] font-medium text-muted-foreground">
-          Base (medium gray)
+          Base
         </p>
         <div className="mt-1 grid grid-cols-3 gap-1.5">
           {(["front", "side", "back"] as const).map((view) => (
@@ -406,9 +406,7 @@ export function CharacterCard({
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Costume for {character.name.trim() || `Character ${index + 1}`}
             </p>
-            <p className="text-xs text-muted-foreground">
-              Base gray turnaround is passed in automatically as the reference.
-            </p>
+            <p className="text-xs text-muted-foreground">Uses base as reference.</p>
           </div>
           <Button
             type="button"
@@ -448,7 +446,7 @@ export function CharacterCard({
           </span>
           <Textarea
             value={activeCostume.description}
-            placeholder="School blazer, red scarf, scuffed boots"
+            placeholder="Blazer, red scarf, boots"
             className="min-h-16 py-1.5 text-sm"
             rows={3}
             onChange={(event) =>
@@ -470,9 +468,7 @@ export function CharacterCard({
           activeCostume.views) && (
           <div className="mt-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] text-muted-foreground">
-                Costume versions stay until you accept one.
-              </p>
+              <p className="text-[11px] text-muted-foreground">Versions</p>
               <VersionPager
                 index={Math.max(
                   0,
@@ -598,7 +594,7 @@ export function CharacterCard({
             </span>
             <Input
               value={character.shortDescription}
-              placeholder="Quiet rooftop lookout — shown on the cast card"
+              placeholder="Quiet lookout"
               className="h-7"
               onChange={(event) =>
                 onChange(character.id, {
@@ -644,7 +640,7 @@ export function CharacterCard({
             </span>
             <Input
               value={character.voiceDescription}
-              placeholder="Soft, low, slight city accent"
+              placeholder="Soft, low"
               className="h-7"
               onChange={(event) =>
                 onChange(character.id, {
@@ -662,7 +658,7 @@ export function CharacterCard({
             </span>
             <Textarea
               value={character.description}
-              placeholder="Anime teen, silver bangs, sharp eyes, quiet posture."
+              placeholder="Silver bangs, sharp eyes"
               className="min-h-16 py-1.5 text-sm"
               rows={3}
               onChange={(event) =>
@@ -674,8 +670,7 @@ export function CharacterCard({
               }
             />
             <p className="text-[11px] text-muted-foreground">
-              Defaults to anime style. Skip clothes here — base generate uses
-              plain medium-gray clothes. Costumes come after you accept the base.
+              Anime default · skip clothes (gray base)
             </p>
           </label>
 
@@ -766,9 +761,7 @@ export function CharacterCard({
       {showBaseResults && (
         <div className="mt-3 space-y-2 border-t border-border/70 pt-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] text-muted-foreground">
-              Base generate always uses plain medium-gray clothes.
-            </p>
+            <p className="text-[11px] text-muted-foreground">Gray base</p>
             <VersionPager
               index={Math.max(
                 0,

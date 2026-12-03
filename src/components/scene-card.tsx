@@ -60,7 +60,7 @@ export function SceneCard({
         />
         <Textarea
           value={scene.description}
-          placeholder="What happens in this scene"
+          placeholder="What happens"
           className="min-h-12 py-1.5 text-sm"
           rows={3}
           onChange={(event) =>

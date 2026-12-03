@@ -46,9 +46,8 @@ export function FalKeyPanel() {
       </Button>
       {open && (
         <div className="absolute top-full right-0 z-40 mt-2 w-80 rounded-xl border border-border/80 bg-card p-3 shadow-lg">
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
-            Use the access password to spend the host fal key, or paste your own
-            fal.ai key. Both stay in this browser session only.
+          <p className="text-[11px] text-muted-foreground">
+            Host password or your fal key. Session only.
           </p>
 
           <div className="mt-2 flex gap-1">

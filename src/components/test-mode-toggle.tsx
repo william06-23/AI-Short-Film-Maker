@@ -28,8 +28,7 @@ export function TestModeToggle({ enabled, onChange }: TestModeToggleProps) {
           onChange(next);
         }}
       />
-      Test mode
-      {enabled ? " · generates instantly" : ""}
+      {enabled ? "Test on" : "Test"}
     </label>
   );
 }

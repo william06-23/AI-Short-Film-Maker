@@ -204,11 +204,8 @@ export function AudioStudio({
           <h1 className="font-heading text-3xl tracking-tight">
             Write the script
           </h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            Add every line in one place — pick scene, clip, and speaker, then
-            write the dialogue. When the script is ready, generate all of it.
-            Review each result below (video + audio) and accept or regenerate
-            individually. Original clips stay unchanged.
+          <p className="text-sm text-muted-foreground">
+            Write lines, generate, then review each take.
           </p>
         </header>
 
@@ -223,7 +220,7 @@ export function AudioStudio({
 
           {script.lines.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">
-              No lines yet. Add a line and start writing like a script.
+              No lines yet.
             </p>
           ) : (
             <div className="space-y-2">
@@ -370,8 +367,7 @@ export function AudioStudio({
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-3">
             <p className="text-xs text-muted-foreground">
-              Finish writing first. Generate builds lipsync video and audio for
-              every complete line.
+              Generates audio + lipsync for complete lines.
             </p>
             <Button
               type="button"
@@ -393,8 +389,7 @@ export function AudioStudio({
             <div>
               <h2 className="font-heading text-lg tracking-tight">Review</h2>
               <p className="text-sm text-muted-foreground">
-                Check each generated part. Accept what works, or regenerate
-                video/audio for that line alone.
+                Accept or regenerate per line.
               </p>
             </div>
 
@@ -437,7 +432,7 @@ export function AudioStudio({
                     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_14rem]">
                       <div className="space-y-1">
                         <p className="text-[11px] text-muted-foreground">
-                          Original clip (kept)
+                          Original
                         </p>
                         <div className="overflow-hidden rounded-lg border border-border/70 bg-muted/30">
                           {original?.mediaUrl ? (
@@ -456,7 +451,7 @@ export function AudioStudio({
 
                       <div className="space-y-1">
                         <p className="text-[11px] text-muted-foreground">
-                          Lipsynced video
+                          Lipsync
                         </p>
                         <div className="overflow-hidden rounded-lg border border-border/70 bg-muted/30">
                           {line.status === "generating" ? (
@@ -482,7 +477,7 @@ export function AudioStudio({
 
                       <div className="space-y-2">
                         <p className="text-[11px] text-muted-foreground">
-                          Generated audio
+                          Audio
                         </p>
                         <ResolvedAudio src={line.audioUrl} className="w-full" />
 

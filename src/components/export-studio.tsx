@@ -148,8 +148,7 @@ export function ExportStudio({
             Watch the finished short
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Full playback only — no editing timeline here. Download saves a
-            sample export list until real video render is wired.
+            Playback only. Download is a sample list for now.
           </p>
         </div>
         <Button type="button" onClick={downloadFinished}>
@@ -170,7 +169,7 @@ export function ExportStudio({
           />
         ) : (
           <div className="flex aspect-video max-h-[min(60vh,520px)] items-center justify-center text-sm text-muted-foreground">
-            Generate clips in Step 3 to build the finished cut.
+            Generate clips in Step 3 first.
           </div>
         )}
 

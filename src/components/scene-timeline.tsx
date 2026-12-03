@@ -157,8 +157,8 @@ export function SceneTimeline({
           </p>
           <p className="text-xs text-muted-foreground">
             {clips.length === 0
-              ? "Generate clips to fill the timeline."
-              : `${clips.length} clips · ${totalKeptSec.toFixed(1)}s kept · drag handles to crop · ◀ ▶ reorder`}
+              ? "No clips yet."
+              : `${clips.length} clips · ${totalKeptSec.toFixed(1)}s`}
           </p>
         </div>
         <Button

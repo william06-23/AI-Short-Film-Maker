@@ -127,14 +127,14 @@ export function ClipCard({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                Clip {clip.order + 1} · {clip.durationSec}s source
-                {clip.mediaUrl ? ` · ${kept.toFixed(1)}s kept` : ""}
-                {clip.status === "accepted" ? " · accepted" : ""}
+                Clip {clip.order + 1} · {clip.durationSec}s
+                {clip.mediaUrl ? ` · ${kept.toFixed(1)}s` : ""}
+                {clip.status === "accepted" ? " · ok" : ""}
               </p>
               <p className="truncate text-[11px] text-muted-foreground">
                 {cast.length > 0
                   ? cast.map((c) => c.name).join(", ")
-                  : "No cast tagged"}
+                  : "No cast"}
               </p>
             </div>
             <Button
