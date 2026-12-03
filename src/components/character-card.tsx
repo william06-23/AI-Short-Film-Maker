@@ -446,7 +446,6 @@ export function CharacterCard({
           </span>
           <Textarea
             value={activeCostume.description}
-            placeholder="Blazer, red scarf, boots"
             className="min-h-16 py-1.5 text-sm"
             rows={3}
             onChange={(event) =>
@@ -576,7 +575,6 @@ export function CharacterCard({
             </span>
             <Input
               value={character.name}
-              placeholder="Maya Chen"
               className="h-7"
               onChange={(event) =>
                 onChange(character.id, {
@@ -594,7 +592,6 @@ export function CharacterCard({
             </span>
             <Input
               value={character.shortDescription}
-              placeholder="Quiet lookout"
               className="h-7"
               onChange={(event) =>
                 onChange(character.id, {
@@ -640,7 +637,6 @@ export function CharacterCard({
             </span>
             <Input
               value={character.voiceDescription}
-              placeholder="Soft, low"
               className="h-7"
               onChange={(event) =>
                 onChange(character.id, {
@@ -658,7 +654,6 @@ export function CharacterCard({
             </span>
             <Textarea
               value={character.description}
-              placeholder="Silver bangs, sharp eyes"
               className="min-h-16 py-1.5 text-sm"
               rows={3}
               onChange={(event) =>
