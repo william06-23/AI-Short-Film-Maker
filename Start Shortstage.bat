@@ -63,8 +63,9 @@ for %%D in (
   )
 )
 
-echo Starting Shortstage at http://127.0.0.1:3847
-echo Character/video: fal cloud · Lipsync: local SadTalker if SADTALKER_ROOT is set
-start "" "http://127.0.0.1:3847"
+echo Starting Shortstage at http://127.0.0.1:3848
+echo Port 3847 is left alone: Cursor often keeps an old preview there.
+echo Image default: Anything V5 local. Lipsync: SadTalker if SADTALKER_ROOT is set.
+start "" "http://127.0.0.1:3848"
 call npm run dev
 pause

@@ -4,7 +4,7 @@ A web app for making **~10-minute short films** through a clear, visible pipelin
 
 You plan cast and scenes first, generate short clips per scene, write a script for audio/lipsync, then watch and export.
 
-Live app (when published via Cursor): see your Cursor app settings. Local default: [http://localhost:3847](http://localhost:3847).
+Live app (when published via Cursor): see your Cursor app settings. Local default: [http://127.0.0.1:3848](http://127.0.0.1:3848). Do not use port 3847 — Cursor often keeps an old preview there.
 
 ### Windows: one-click start
 
@@ -143,7 +143,7 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3847](http://localhost:3847).
+Open [http://127.0.0.1:3848](http://127.0.0.1:3848).
 
 ```bash
 npm run build

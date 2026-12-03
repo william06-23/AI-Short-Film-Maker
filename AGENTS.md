@@ -127,7 +127,7 @@ Do **not** invent a second app shell. Extend `FilmStudio` state and the matching
 
 ## UI / tech conventions
 
-- Dev server port **3847**.
+- Dev server port **3848** on `127.0.0.1`. Port 3847 is often held by a Cursor preview that still serves an older bundle.
 - Base UI `Input` → `onValueChange`.
 - `allowedDevOrigins: ["127.0.0.1"]` in `next.config.ts`.
 
