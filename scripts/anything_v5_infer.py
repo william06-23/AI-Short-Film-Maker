@@ -21,8 +21,6 @@ from pathlib import Path
 import torch
 from diffusers import EulerAncestralDiscreteScheduler, StableDiffusionPipeline
 from PIL import Image
-from transformers.masking_utils import create_causal_mask
-
 DEFAULT_NEGATIVE = (
     "photorealistic, 3d render, low quality, blurry, deformed, extra limbs, "
     "watermark, text, collage"
@@ -33,8 +31,9 @@ DEFAULT_NEGATIVE = (
 def encode_clip(pipe: StableDiffusionPipeline, text: str, clip_skip: int) -> torch.Tensor:
     """Anything V5 CLIP skip 2 = penultimate CLIP layer, then final LayerNorm.
 
-    Diffusers 0.41 still looks up text_encoder.text_model, which Transformers 5
-    removed from CLIPTextModel, so the layers are walked here.
+    Uses the real CLIP forward pass. Walking the layers by hand with this
+    Transformers build collapsed every prompt into almost the same embedding,
+    so the description never reached the image.
     """
     if clip_skip < 1:
         raise ValueError("clip_skip must be >= 1")
@@ -47,22 +46,21 @@ def encode_clip(pipe: StableDiffusionPipeline, text: str, clip_skip: int) -> tor
         truncation=True,
         return_tensors="pt",
     )
+    untruncated = tokenizer(text, truncation=False, add_special_tokens=False).input_ids
+    if len(untruncated) > tokenizer.model_max_length - 2:
+        kept = tokenizer.decode(tokens.input_ids[0][1:-1])
+        print(f"CLIP kept {tokenizer.model_max_length} tokens: {kept}", file=sys.stderr)
+
     text_encoder = pipe.text_encoder
-    input_ids = tokens.input_ids.to(text_encoder.device)
-    hidden = text_encoder.embeddings(input_ids=input_ids)
-    attention_mask = create_causal_mask(
-        config=text_encoder.config,
-        inputs_embeds=hidden,
-        attention_mask=None,
-        past_key_values=None,
+    encoded = text_encoder(
+        tokens.input_ids.to(text_encoder.device),
+        output_hidden_states=True,
     )
-    layers = list(text_encoder.encoder.layers)
-    used = len(layers) - (clip_skip - 1)
-    if used < 1:
-        raise ValueError(f"clip_skip {clip_skip} exceeds {len(layers)} CLIP layers")
-    for layer in layers[:used]:
-        hidden = layer(hidden, attention_mask)
-    return text_encoder.final_layer_norm(hidden)
+    hidden_states = encoded.hidden_states
+    if hidden_states is None or clip_skip >= len(hidden_states):
+        raise ValueError(f"clip_skip {clip_skip} exceeds the CLIP hidden states")
+    # hidden_states[-1] is the last layer. Skip 2 uses the penultimate layer.
+    return text_encoder.final_layer_norm(hidden_states[-clip_skip])
 
 
 def load_pipe(checkpoint: Path) -> StableDiffusionPipeline:

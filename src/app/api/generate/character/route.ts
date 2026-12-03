@@ -107,8 +107,8 @@ function localViewPrompt(opts: {
       ? ""
       : "Match hair, face, and clothes to the reference.";
   return [
-    `anime, full-body character turnaround, ${angle}, ${person}.`,
     look,
+    `${person}, ${angle}, full-body anime turnaround.`,
     `Wearing ${outfit}.`,
     identity,
     "Neutral studio backdrop, even lighting, no text.",
