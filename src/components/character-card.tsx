@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   ImagePlus,
@@ -39,7 +39,11 @@ import {
   type ImageModelId,
 } from "@/lib/generation-models";
 import { stashMedia } from "@/lib/local-media";
-import { getImageModelPref, setImageModelPref } from "@/lib/model-prefs";
+import {
+  getImageModelPref,
+  setImageModelPref,
+  subscribeImageModelPref,
+} from "@/lib/model-prefs";
 import type {
   Character,
   CharacterCostume,
@@ -86,6 +90,8 @@ export function CharacterCard({
   const [imageModel, setImageModel] = useState<ImageModelId>(() =>
     getImageModelPref()
   );
+
+  useEffect(() => subscribeImageModelPref(setImageModel), []);
 
   const kind: CharacterKind = character.kind === "npc" ? "npc" : "lead";
   const views = ensureViews(character.views);

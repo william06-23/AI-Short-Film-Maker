@@ -1,6 +1,7 @@
 /** Client + server model choices for image / video generation. */
 
 export const IMAGE_MODELS = {
+  anythingV5Local: "anything-v5-local",
   anythingV5: "anything-v5",
   flux: "flux",
 } as const;
@@ -11,7 +12,8 @@ export const IMAGE_MODEL_OPTIONS: {
   id: ImageModelId;
   label: string;
 }[] = [
-  { id: IMAGE_MODELS.anythingV5, label: "Anything V5 (default)" },
+  { id: IMAGE_MODELS.anythingV5Local, label: "Anything V5 local (default)" },
+  { id: IMAGE_MODELS.anythingV5, label: "Anything V5 (fal)" },
   { id: IMAGE_MODELS.flux, label: "Flux Dev / General" },
 ];
 
@@ -36,7 +38,7 @@ export type ViduResolution = (typeof VIDU_RESOLUTIONS)[number];
 
 export const VIDU_DURATIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
-export const DEFAULT_IMAGE_MODEL: ImageModelId = IMAGE_MODELS.anythingV5;
+export const DEFAULT_IMAGE_MODEL: ImageModelId = IMAGE_MODELS.anythingV5Local;
 export const DEFAULT_VIDEO_MODEL: VideoModelId = VIDEO_MODELS.viduQ2;
 export const DEFAULT_VIDU_RESOLUTION: ViduResolution = "520p";
 export const DEFAULT_CLIP_DURATION_SEC = 4;
@@ -54,14 +56,21 @@ export function imageLookMaxChars(_model?: ImageModelId): number {
   return IMAGE_LOOK_HARD_MAX;
 }
 
+export function isAnythingV5(model: ImageModelId): boolean {
+  return (
+    model === IMAGE_MODELS.anythingV5 || model === IMAGE_MODELS.anythingV5Local
+  );
+}
+
 export function anythingLookWarn(model: ImageModelId, length: number): boolean {
-  return model === IMAGE_MODELS.anythingV5 && length > ANYTHING_V5_LOOK_WARN_CHARS;
+  return isAnythingV5(model) && length > ANYTHING_V5_LOOK_WARN_CHARS;
 }
 
 export function parseImageModel(value: unknown): ImageModelId {
-  return value === IMAGE_MODELS.flux
-    ? IMAGE_MODELS.flux
-    : IMAGE_MODELS.anythingV5;
+  if (value === IMAGE_MODELS.flux) return IMAGE_MODELS.flux;
+  if (value === IMAGE_MODELS.anythingV5) return IMAGE_MODELS.anythingV5;
+  if (value === IMAGE_MODELS.anythingV5Local) return IMAGE_MODELS.anythingV5Local;
+  return DEFAULT_IMAGE_MODEL;
 }
 
 export function parseVideoModel(value: unknown): VideoModelId {

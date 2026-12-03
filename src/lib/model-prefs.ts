@@ -13,6 +13,7 @@ import {
 } from "@/lib/generation-models";
 
 const IMAGE_KEY = "shortstage.imageModel";
+const IMAGE_PREF_EVENT = "shortstage-image-model";
 const VIDEO_KEY = "shortstage.videoModel";
 const RES_KEY = "shortstage.viduResolution";
 
@@ -32,6 +33,17 @@ export function setImageModelPref(value: ImageModelId) {
   } catch {
     // ignore
   }
+  window.dispatchEvent(new CustomEvent(IMAGE_PREF_EVENT, { detail: value }));
+}
+
+export function subscribeImageModelPref(
+  onChange: (value: ImageModelId) => void
+): () => void {
+  const handler = (event: Event) => {
+    onChange(parseImageModel((event as CustomEvent<string>).detail));
+  };
+  window.addEventListener(IMAGE_PREF_EVENT, handler);
+  return () => window.removeEventListener(IMAGE_PREF_EVENT, handler);
 }
 
 export function getVideoModelPref(): VideoModelId {

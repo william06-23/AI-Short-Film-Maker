@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 
-import { requireFalAccess } from "@/lib/api-auth";
+import { generateAnythingV5Local } from "@/lib/anything-v5-local";
+import { requireCallerGate, requireFalAccess } from "@/lib/api-auth";
 import {
   assertDataUriOrEmpty,
   clampText,
+  clientIp,
   MAX_MEDIA_JSON_BODY_BYTES,
   rateLimit,
   readJsonBody,
@@ -80,6 +82,41 @@ function viewPrompt(opts: {
   );
 }
 
+/** CLIP only keeps ~77 tokens, so the look and outfit lead. Fal uses the longer prompt. */
+function localViewPrompt(opts: {
+  mode: Mode;
+  name: string;
+  description: string;
+  costumeDescription: string;
+  view: ViewKey;
+}): string {
+  const person = opts.name.trim() || "character";
+  const look = opts.description.trim() || "anime character";
+  const angle =
+    opts.view === "front"
+      ? "front view, facing camera"
+      : opts.view === "side"
+        ? "strict side profile, facing left"
+        : "back view, facing away";
+  const outfit =
+    opts.mode === "costume" || opts.mode === "npc"
+      ? opts.costumeDescription.trim() || "distinct anime costume"
+      : "plain medium-gray shirt and pants, no logos";
+  const identity =
+    opts.view === "front"
+      ? ""
+      : "Match hair, face, and clothes to the reference.";
+  return [
+    `anime, full-body character turnaround, ${angle}, ${person}.`,
+    look,
+    `Wearing ${outfit}.`,
+    identity,
+    "Neutral studio backdrop, even lighting, no text.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 function parseMode(value: unknown): Mode {
   if (value === "costume" || value === "npc") return value;
   return "base";
@@ -96,26 +133,25 @@ function parseGenerateViews(value: unknown): ViewKey[] {
 
 export async function POST(request: Request) {
   try {
-    // Auth before reading large media bodies (up to 3 views).
-    const auth = await requireFalAccess(request, 3);
-    if (!auth.ok) return auth.response;
-    const { client, rateKey, source: authSource } = auth;
+    // Gate before reading large media bodies. Fal spend is checked only for fal models.
+    // With no access password set, local Anything V5 still runs (it does not spend fal credit).
+    const passwordConfigured = Boolean(
+      process.env.SHORTSTAGE_ACCESS_PASSWORD?.trim()
+    );
+    let rateKey = `open:${clientIp(request)}`;
+    let authSource: "host" | "byok" | "local" = "local";
+    if (passwordConfigured) {
+      const gate = await requireCallerGate(request);
+      if (!gate.ok) return gate.response;
+      rateKey = gate.rateKey;
+      authSource = gate.source;
+    }
 
     const parsed = await readJsonBody<Body>(request, MAX_MEDIA_JSON_BODY_BYTES);
     if (!parsed.ok) return parsed.response;
     const body = parsed.body;
 
     const generateViews = parseGenerateViews(body.generateViews);
-    const limited = rateLimit(
-      rateKey,
-      "character",
-      4,
-      undefined,
-      undefined,
-      generateViews.length
-    );
-    if (limited) return limited;
-
     const imageModel = parseImageModel(body.imageModel);
     const lookMax = imageLookMaxChars(imageModel);
     const name = clampText(body.name, 120, "name");
@@ -161,6 +197,86 @@ export async function POST(request: Request) {
       const checked = assertDataUriOrEmpty(raw, `existingViews.${key}`);
       if (checked) existingLocal[key] = checked;
     }
+
+    if (imageModel === IMAGE_MODELS.anythingV5Local) {
+      const limited = rateLimit(
+        rateKey,
+        "character-local",
+        8,
+        undefined,
+        undefined,
+        generateViews.length
+      );
+      if (limited) return limited;
+
+      const seedRef =
+        mode === "costume"
+          ? baseFrontUrl || referenceImage
+          : existingLocal.front || referenceImage;
+      const keptRef = existingLocal.front || seedRef || null;
+      const needFront = generateViews.includes("front");
+      const support = needFront ? ("front" as const) : keptRef;
+      const promptFor = (view: ViewKey) =>
+        localViewPrompt({
+          mode,
+          name,
+          description,
+          costumeDescription,
+          view,
+        });
+      const planned = [];
+      if (needFront) {
+        planned.push({
+          id: "front" as const,
+          prompt: promptFor("front"),
+          seed: attempt * 1000,
+          reference: seedRef || null,
+          scale: 0.75,
+        });
+      }
+      if (generateViews.includes("side")) {
+        planned.push({
+          id: "side" as const,
+          prompt: promptFor("side"),
+          seed: attempt * 1000 + 17,
+          reference: support,
+          scale: 0.85,
+        });
+      }
+      if (generateViews.includes("back")) {
+        planned.push({
+          id: "back" as const,
+          prompt: promptFor("back"),
+          seed: attempt * 1000 + 34,
+          reference: support,
+          scale: 0.85,
+        });
+      }
+
+      const views = await generateAnythingV5Local(planned);
+      return NextResponse.json({
+        provider: "anything-v5-local",
+        imageModel,
+        mode,
+        authSource,
+        views,
+      });
+    }
+
+    const auth = await requireFalAccess(request, generateViews.length);
+    if (!auth.ok) return auth.response;
+    const client = auth.client;
+    rateKey = auth.rateKey;
+    authSource = auth.source;
+    const limited = rateLimit(
+      rateKey,
+      "character",
+      4,
+      undefined,
+      undefined,
+      generateViews.length
+    );
+    if (limited) return limited;
 
     async function toFalUrl(
       dataUri: string | null | undefined,

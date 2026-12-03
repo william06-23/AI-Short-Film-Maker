@@ -29,9 +29,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - `.gitignore` ignores `.env*` and allows only `.env.example`.
 - Runtime reads `process.env.FAL_KEY` in `src/lib/fal-server.ts` only (server-side).
 - Optional `SADTALKER_ROOT` for local lipsync.
+- Local Anything V5: `ANYTHING_V5_PYTHON`, `ANYTHING_V5_CHECKPOINT`, `ANYTHING_V5_IP_ADAPTER`.
 - Do not log or echo secret values. Do not put keys in client bundles (`NEXT_PUBLIC_*`).
 - `uploadMediaUrl` accepts **only** `data:` URIs (uploads to fal storage). Never forward client remote URLs into model inputs.
-- Auth: `src/lib/api-auth.ts`. Password unlocks host `FAL_KEY` (fail + spend caps) or BYOK `x-fal-key` verified against fal.ai (never logged; format-only keys rejected). Prefer private visibility while using the shared password. SadTalker child gets a minimal env (no secrets). Bodies are size-capped even without Content-Length.
+- Auth: `src/lib/api-auth.ts`. Password unlocks host `FAL_KEY` (fail + spend caps) or BYOK `x-fal-key` verified against fal.ai (never logged; format-only keys rejected). Prefer private visibility while using the shared password. Local Anything V5 does not spend fal credit; it still requires that password when one is set, and runs without it only when `SHORTSTAGE_ACCESS_PASSWORD` is empty. SadTalker child gets a minimal env (no secrets). Bodies are size-capped even without Content-Length.
 - Generate routes use per-caller rate limits + text/payload caps.
 - Client persistence: `src/lib/local-media.ts` (IndexedDB). Fal CDN outputs are localized via `/api/media/localize` (fal hosts only) then stashed as `local-media:` blobs.
 
@@ -39,16 +40,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Models (wired)
 
-- Image default: **Anything V5** (HF safetensors via `fal-ai/lora`); alt **Flux Dev/General**. Accepts **text + optional per-view / reference images** (IP-Adapter when an image is present).
+- Image default: **Anything V5 local** (CUDA checkpoint via `scripts/anything_v5_infer.py`). Dropdown also keeps **Anything V5 on fal** (`fal-ai/lora`) and **Flux Dev/General**. Text + optional reference images (IP-Adapter when an image is present).
 - Video default: **Vidu Q2** (`fal-ai/vidu/q2/reference-to-video`, default res `520p`); alt **MiniMax H3 Max**.
 - TTS: ElevenLabs v4 · Lipsync: local SadTalker (CUDA on the user’s machine via `SADTALKER_ROOT`).
-- Character/video inference runs on **fal cloud GPUs**, not the local Williams venv. Local CUDA is lipsync-only.
+- Character images default to the **local** Anything V5 checkpoint (Williams CUDA env). Fal Anything V5, Flux, and video still run on **fal cloud GPUs**. Local CUDA is also used for lipsync.
 - UI prefs: `src/components/model-settings.tsx` + `src/lib/model-prefs.ts`.
 - Leads vs NPCs + per-view upload/generate: `src/components/character-card.tsx`.
 
 | Step | Endpoint | Code |
 |------|----------|------|
-| Characters / costumes | Anything V5 via `fal-ai/lora` (default) or Flux Dev/General | `api/generate/character` |
+| Characters / costumes | Anything V5 local (default), Anything V5 via `fal-ai/lora`, or Flux Dev/General | `api/generate/character` |
 | Silent clips | Vidu Q2 (default) or MiniMax H3 Max | `api/generate/clip` |
 | Voice | `elevenlabs/tts/eleven-v4` | `api/generate/tts` |
 | Lipsync | Local SadTalker | `api/generate/lipsync` + `scripts/sadtalker_infer.py` |

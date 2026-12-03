@@ -16,7 +16,7 @@ Double-click `Start Shortstage.bat` in the project folder. It uses relative path
 
 | Step | Name | Model | What you do |
 |------|------|-------|-------------|
-| 1 | **Character design** | **Anything V5** (default) or **Flux Dev** | Full-width cast cards. Upload and/or generate front/side/back. **Lead** = gray base + costumes; **NPC** = one outfit. Text required; images optional (IP-Adapter). Models menu switches backends. |
+| 1 | **Character design** | **Anything V5 local** (default), **Anything V5 (fal)**, or **Flux Dev** | Full-width cast cards. Upload and/or generate front/side/back. **Lead** = gray base + costumes; **NPC** = one outfit. Text required; images optional (IP-Adapter). Models menu switches backends. |
 | 2 | **Scene planning** | — | Design each scene: title, description, cast + costume. |
 | 3 | **Generate & edit** | **Vidu Q2** (default) or **MiniMax H3 Max** | Silent acting clips from cast refs. Duration is per-clip; Vidu resolution defaults to **520p** (~480). Switch models in **Models**. |
 | 4 | **Audio & lipsync** | **ElevenLabs v4 TTS** + **SadTalker** (local) | Write the script. Generate builds voice audio + lipsync video per line. |
@@ -34,7 +34,8 @@ Never commit API keys.
 2. Set `FAL_KEY=…` (fal.ai key). `.env*` is gitignored; only `.env.example` (empty placeholders) is tracked.
 3. Set `SHORTSTAGE_ACCESS_PASSWORD=…` to unlock host `FAL_KEY` from the UI.
 4. Optional: `SADTALKER_ROOT=/path/to/SadTalker` for local lipsync ([OpenTalker/SadTalker](https://github.com/OpenTalker/SadTalker)).
-5. For the published Cursor app, bind `FAL_KEY` and `SHORTSTAGE_ACCESS_PASSWORD` in Cursor Secrets.
+5. Local Anything V5 (the default character model): `ANYTHING_V5_PYTHON` (CUDA env), `ANYTHING_V5_CHECKPOINT` (`anything-v5.safetensors`), and `ANYTHING_V5_IP_ADAPTER` (folder with `models/ip-adapter_sd15.safetensors` and `models/image_encoder/`). It does not use `FAL_KEY`. When `SHORTSTAGE_ACCESS_PASSWORD` is set, Generate still asks for that password. Fal Anything V5 and Flux still need `FAL_KEY`.
+6. For the published Cursor app, bind `FAL_KEY` and `SHORTSTAGE_ACCESS_PASSWORD` in Cursor Secrets.
 
 If neither host key nor a visitor fal key is available, generate falls back to sample stand-ins (same as Test mode media).
 
@@ -50,7 +51,20 @@ Fal returns temporary CDN links after generation. Shortstage immediately downloa
 
 ## Model I/O reference
 
-### 1. Flux Dev — `fal-ai/flux/dev` (+ IP-Adapter via `fal-ai/flux-general`)
+### 1. Anything V5 local — `anything-v5.safetensors` (default)
+
+SD 1.5 checkpoint on the machine’s CUDA GPU. Same weights Shortstage otherwise sends to fal (`genai-archive/anything-v5`).
+
+| | |
+|--|--|
+| **Inputs** | Prompt, 512×768, 28 steps, guidance 7, Euler A, CLIP skip 2. Optional reference image (IP-Adapter scale 0.75 on the seeded view, 0.85 on side/back). |
+| **Prompt length** | CLIP keeps about 77 tokens. The local prompt leads with the look and outfit; longer text is cut off. |
+| **Accepts images?** | Yes, optional. Without a reference it is text-only. Side and back lock to the front from the same generate. |
+| **Accepts audio?** | No. |
+| **Outputs** | PNG stills, one per requested view, returned as data URIs and stored in this browser. |
+| **Hosting** | `scripts/anything_v5_infer.py` via `ANYTHING_V5_PYTHON`. One GPU job at a time. The same checkpoint can still be sent to fal from the Models menu (**Anything V5 (fal)**). |
+
+### 2. Flux Dev — `fal-ai/flux/dev` (+ IP-Adapter via `fal-ai/flux-general`)
 
 Used for multi-view outfit / character reference sheets (front, side, back).
 
@@ -63,7 +77,7 @@ Used for multi-view outfit / character reference sheets (front, side, back).
 | **Accepts audio?** | No. |
 | **Outputs** | Still images (`images[].url`), JPEG/PNG. Fixed to 3 views per generate in this app. Not video. |
 
-### 2. MiniMax H3 Max Reference-to-Video — `minimax/h3-max/reference-to-video`
+### 3. MiniMax H3 Max Reference-to-Video — `minimax/h3-max/reference-to-video`
 
 Used for silent acting clips in Step 3.
 
@@ -74,7 +88,7 @@ Used for silent acting clips in Step 3.
 | **Accepts audio?** | Optional reference / target audio (not used for dialogue here; clips stay silent acting). |
 | **Outputs** | One video file URL. Length follows `duration` (may run ~0.7 s longer). Shortstage defaults to **5 s** silent clips. |
 
-### 3. ElevenLabs v4 TTS — `elevenlabs/tts/eleven-v4` (`model_id: eleven_v4`)
+### 4. ElevenLabs v4 TTS — `elevenlabs/tts/eleven-v4` (`model_id: eleven_v4`)
 
 Used for dialogue voice audio in Step 4.
 
@@ -88,7 +102,7 @@ Used for dialogue voice audio in Step 4.
 
 > Note: the older path name `fal-ai/elevenlabs/text-to-speech` is not the live v4 endpoint; Shortstage uses fal’s **`elevenlabs/tts/eleven-v4`** route, which is ElevenLabs model `eleven_v4`.
 
-### 4. SadTalker — local lip-sync ([OpenTalker/SadTalker](https://github.com/OpenTalker/SadTalker))
+### 5. SadTalker — local lip-sync ([OpenTalker/SadTalker](https://github.com/OpenTalker/SadTalker))
 
 Used after TTS to drive a talking-head (or still) from a face image + audio.
 
@@ -119,7 +133,7 @@ No database and no auth in-app yet.
 
 ## How to run locally
 
-**Requirements:** Node.js 20+ (22 works), npm. Optional: a SadTalker checkout + checkpoints for lipsync.
+**Requirements:** Node.js 20+ (22 works), npm. Default character images need the local Anything V5 checkpoint and a CUDA PyTorch env (`ANYTHING_V5_*` in `.env.local`). Optional: a SadTalker checkout + checkpoints for lipsync. Fal models still need `FAL_KEY`.
 
 ```bash
 git clone https://github.com/william06-23/AI-Short-Film-Maker.git
@@ -159,6 +173,7 @@ src/
   lib/                 # Types, fal-server, generators, test mode
 scripts/
   sadtalker_infer.py   # Local SadTalker wrapper
+  anything_v5_infer.py # Local Anything V5 character sheets
 .env.example           # Placeholder only — no secrets
 AGENTS.md
 README.md

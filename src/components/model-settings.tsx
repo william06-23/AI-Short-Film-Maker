@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import {
+  DEFAULT_IMAGE_MODEL,
   IMAGE_MODEL_OPTIONS,
   VIDEO_MODEL_OPTIONS,
   VIDU_RESOLUTIONS,
@@ -17,11 +18,12 @@ import {
   setImageModelPref,
   setVideoModelPref,
   setViduResolutionPref,
+  subscribeImageModelPref,
 } from "@/lib/model-prefs";
 
 export function ModelSettings() {
   const [open, setOpen] = useState(false);
-  const [imageModel, setImageModel] = useState<ImageModelId>("anything-v5");
+  const [imageModel, setImageModel] = useState<ImageModelId>(DEFAULT_IMAGE_MODEL);
   const [videoModel, setVideoModel] = useState<VideoModelId>("vidu-q2");
   const [resolution, setResolution] = useState<ViduResolution>("520p");
 
@@ -29,6 +31,7 @@ export function ModelSettings() {
     setImageModel(getImageModelPref());
     setVideoModel(getVideoModelPref());
     setResolution(getViduResolutionPref());
+    return subscribeImageModelPref(setImageModel);
   }, []);
 
   return (
