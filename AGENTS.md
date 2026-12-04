@@ -32,7 +32,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Local Anything V5: `ANYTHING_V5_PYTHON`, `ANYTHING_V5_CHECKPOINT`, `ANYTHING_V5_IP_ADAPTER`.
 - Do not log or echo secret values. Do not put keys in client bundles (`NEXT_PUBLIC_*`).
 - `uploadMediaUrl` accepts **only** `data:` URIs (uploads to fal storage). Never forward client remote URLs into model inputs.
-- Auth: `src/lib/api-auth.ts`. Password unlocks host `FAL_KEY` (fail + spend caps) or BYOK `x-fal-key` verified against fal.ai (never logged; format-only keys rejected). Prefer private visibility while using the shared password. Local Anything V5 does not spend fal credit; it still requires that password when one is set, and runs without it only when `SHORTSTAGE_ACCESS_PASSWORD` is empty. SadTalker child gets a minimal env (no secrets). Bodies are size-capped even without Content-Length.
+- Auth: `src/lib/api-auth.ts`. Password unlocks host `FAL_KEY` (10 failed tries per hour, plus spend caps) or BYOK `x-fal-key` verified against fal.ai (never logged; format-only keys rejected). Prefer private visibility while using the shared password. Local Anything V5 does not spend fal credit; it still requires that password when one is set, and runs without it only when `SHORTSTAGE_ACCESS_PASSWORD` is empty. SadTalker child gets a minimal env (no secrets). Bodies are size-capped even without Content-Length.
 - Generate routes use per-caller rate limits + text/payload caps.
 - Client persistence: `src/lib/local-media.ts` (IndexedDB). Fal CDN outputs are localized via `/api/media/localize` (fal hosts only) then stashed as `local-media:` blobs.
 

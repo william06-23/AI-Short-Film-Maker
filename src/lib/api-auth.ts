@@ -23,7 +23,7 @@ export type FalAuthFail = {
 export const BYOK_HEADER = "x-fal-key";
 export const PASSWORD_HEADER = "x-shortstage-password";
 
-const PASSWORD_FAIL_LIMIT = 5;
+const PASSWORD_FAIL_LIMIT = 10;
 const PASSWORD_FAIL_WINDOW_MS = 60 * 60 * 1000;
 
 /** Shared-password host spend caps (defense in depth even while private). */
