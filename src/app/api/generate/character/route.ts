@@ -64,24 +64,20 @@ function viewPrompt(opts: {
 
   if (opts.mode === "costume" || opts.mode === "npc") {
     const costume = opts.costumeDescription.trim() || "distinct anime costume";
-    return withAnimeStyle(
-      [
-        `Full-body anime character reference sheet tile, ${angle}, of ${person}.`,
-        `Same anime character identity and body as the reference: ${look}.`,
-        `Wearing this outfit: ${costume}.`,
-        "Clean neutral studio backdrop, even lighting, anime production turnaround, high detail, no text, no watermark, no collage.",
-      ].join(" ")
-    );
+    return [
+      `Full-body anime character reference sheet tile, ${angle}, of ${person}.`,
+      `Same anime character identity and body as the reference: ${look}.`,
+      `Wearing this outfit: ${costume}.`,
+      "Clean neutral studio backdrop, even lighting, anime production turnaround, high detail, no text, no watermark, no collage.",
+    ].join(" ");
   }
 
-  return withAnimeStyle(
-    [
-      `Full-body anime character reference sheet tile, ${angle}, of ${person}.`,
-      `Look / face / body: ${look}.`,
-      "Wearing plain medium-gray clothes only (simple gray shirt and pants), no logos.",
-      "Clean neutral studio backdrop, even lighting, anime production turnaround, high detail, no text, no watermark, no collage.",
-    ].join(" ")
-  );
+  return [
+    `Full-body anime character reference sheet tile, ${angle}, of ${person}.`,
+    `Look / face / body: ${look}.`,
+    "Wearing plain medium-gray clothes only (simple gray shirt and pants), no logos.",
+    "Clean neutral studio backdrop, even lighting, anime production turnaround, high detail, no text, no watermark, no collage.",
+  ].join(" ");
 }
 
 /** CLIP only keeps ~77 tokens, so the look and outfit lead. Fal uses the longer prompt. */
@@ -442,6 +438,9 @@ export async function POST(request: Request) {
         view === "front"
           ? prompt
           : `${prompt} Match identity, proportions, hair, and outfit to the provided front-view reference.`;
+      const fluxPrompt = appendAnimeStyle(prompt);
+      const fluxLockedPrompt = appendAnimeStyle(lockedPrompt);
+      const anythingPrompt = withAnimeStyle(lockedPrompt);
 
       if (
         imageModel === IMAGE_MODELS.flux2Pro ||
@@ -524,7 +523,7 @@ export async function POST(request: Request) {
             Record<string, unknown>,
             { images: FalFile[] }
           >(client, FAL_MODELS.fluxGeneral, {
-            prompt: lockedPrompt,
+            prompt: fluxLockedPrompt,
             image_size: "portrait_4_3",
             num_images: 1,
             num_inference_steps: 28,
@@ -549,7 +548,7 @@ export async function POST(request: Request) {
           Record<string, unknown>,
           { images: FalFile[] }
         >(client, FAL_MODELS.fluxDev, {
-          prompt,
+          prompt: fluxPrompt,
           image_size: "portrait_4_3",
           num_images: 1,
           num_inference_steps: 28,
@@ -564,7 +563,7 @@ export async function POST(request: Request) {
 
       const anythingInput: Record<string, unknown> = {
         model_name: ANYTHING_V5.modelName,
-        prompt: lockedPrompt,
+        prompt: anythingPrompt,
         negative_prompt:
           "photorealistic, 3d render, low quality, blurry, deformed, extra limbs, watermark, text, collage",
         // Soften CLIP’s ~77-token hard cut when look text + template run long.

@@ -83,7 +83,7 @@ Used for multi-view outfit / character reference sheets (front, side, back).
 
 | | |
 |--|--|
-| **Inputs** | `prompt` (string, required). Optional size (`image_size`), steps, seed, guidance, `num_images`. **No image input on plain Flux Dev.** |
+| **Inputs** | `prompt` (string, required). Optional size (`image_size`), steps, seed, guidance, `num_images`. **No image input on plain Flux Dev.** The server appends the anime style line after the prompt. It is not shown in the text box. |
 | **IP-Adapter** | When a reference or base front exists, Shortstage calls `fal-ai/flux-general` with `ip_adapters[]` (`image_url`, XLabs Flux IP-Adapter path, scale ~0.75) so costumes stay on-model. |
 | **Prompt length** | Practical: keep under a few thousand characters; fal accepts long prompts but quality drops if overloaded. |
 | **Accepts images?** | Dev: text only. General + IP-Adapter: yes (reference image URL / data URI uploaded server-side). |
