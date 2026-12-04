@@ -5,6 +5,8 @@ export const IMAGE_MODELS = {
   anythingV5: "anything-v5",
   noobaiXlVpred: "noobai-xl-vpred",
   flux: "flux",
+  flux2Pro: "flux-2-pro",
+  flux2ProKontext: "flux-2-pro-kontext",
 } as const;
 
 export type ImageModelId = (typeof IMAGE_MODELS)[keyof typeof IMAGE_MODELS];
@@ -17,6 +19,8 @@ export const IMAGE_MODEL_OPTIONS: {
   { id: IMAGE_MODELS.anythingV5, label: "Anything V5 online (cheap)" },
   { id: IMAGE_MODELS.noobaiXlVpred, label: "NoobAI XL V-Pred (local)" },
   { id: IMAGE_MODELS.flux, label: "Flux (expensive)" },
+  { id: IMAGE_MODELS.flux2Pro, label: "Flux 2 Pro" },
+  { id: IMAGE_MODELS.flux2ProKontext, label: "Flux 2 Pro + Kontext" },
 ];
 
 export const VIDEO_MODELS = {
@@ -73,6 +77,8 @@ export function parseImageModel(value: unknown): ImageModelId {
   if (value === IMAGE_MODELS.anythingV5) return IMAGE_MODELS.anythingV5;
   if (value === IMAGE_MODELS.anythingV5Local) return IMAGE_MODELS.anythingV5Local;
   if (value === IMAGE_MODELS.noobaiXlVpred) return IMAGE_MODELS.noobaiXlVpred;
+  if (value === IMAGE_MODELS.flux2Pro) return IMAGE_MODELS.flux2Pro;
+  if (value === IMAGE_MODELS.flux2ProKontext) return IMAGE_MODELS.flux2ProKontext;
   return DEFAULT_IMAGE_MODEL;
 }
 

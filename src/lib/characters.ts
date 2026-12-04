@@ -315,7 +315,7 @@ function authErrorMessage(code: string): string {
   return "No fal key available. Unlock with the password or paste your own key.";
 }
 
-/** Costume generation uses the accepted base views as IP-Adapter input via Flux General. */
+/** Costume generation edits the accepted base. Flux 2 Pro + Kontext uses Kontext; other models keep their own path. */
 export async function generateCostumeViews(
   character: Character,
   costume: CharacterCostume,

@@ -147,6 +147,69 @@ function noobaiViewPrompt(opts: {
   ].join(", ");
 }
 
+function anglePhrase(view: ViewKey): string {
+  if (view === "front") return "front view, facing the camera";
+  if (view === "side") return "strict side profile, facing left";
+  return "back view, facing away from the camera";
+}
+
+function flux2TextPrompt(opts: {
+  mode: Mode;
+  name: string;
+  description: string;
+  costumeDescription: string;
+  view: ViewKey;
+}): string {
+  const person = opts.name.trim() || "the character";
+  const look = opts.description.trim();
+  const outfit =
+    opts.mode === "npc"
+      ? opts.costumeDescription.trim() || "a distinct outfit"
+      : "a plain medium-gray shirt and pants, no logos";
+  return [
+    `Anime character reference, full body, ${anglePhrase(opts.view)}, of ${person}.`,
+    look,
+    `Wearing ${outfit}.`,
+    "Neutral studio backdrop, even lighting, no text, no watermark.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function flux2EditPrompt(opts: {
+  mode: Mode;
+  costumeDescription: string;
+  view: ViewKey;
+}): string {
+  const angle = anglePhrase(opts.view);
+  if (opts.mode === "costume") {
+    const costume = opts.costumeDescription.trim() || "a distinct outfit";
+    if (opts.view === "front") {
+      return `Change only the clothes to ${costume}. Keep the same person, face, hair, and body. Full body, front view, neutral studio backdrop, no text.`;
+    }
+    return `Show this same character in a ${angle}. Keep the same person and the same outfit. Full body, neutral studio backdrop, no text.`;
+  }
+  if (opts.view === "front") {
+    const outfit =
+      opts.mode === "npc"
+        ? opts.costumeDescription.trim() || "a distinct outfit"
+        : "a plain medium-gray shirt and pants, no logos";
+    return `Make a full-body front-view anime character sheet of this person. Keep their face and hair. Wearing ${outfit}. Neutral studio backdrop, no text.`;
+  }
+  return `Show this same character in a ${angle}. Keep the same face, hair, clothes, and proportions. Full body, neutral studio backdrop, no text.`;
+}
+
+function kontextCostumePrompt(opts: {
+  costumeDescription: string;
+  view: ViewKey;
+}): string {
+  const costume = opts.costumeDescription.trim() || "a distinct outfit";
+  if (opts.view === "front") {
+    return `Change only the clothes to ${costume}. Keep the same person, face, hair, and body. Full body, front view, neutral studio backdrop, no text.`;
+  }
+  return `Show this same character in a ${anglePhrase(opts.view)}. Keep the same person and the same outfit. Full body, neutral studio backdrop, no text.`;
+}
+
 function parseMode(value: unknown): Mode {
   if (value === "costume" || value === "npc") return value;
   return "base";
@@ -380,6 +443,75 @@ export async function POST(request: Request) {
           ? prompt
           : `${prompt} Match identity, proportions, hair, and outfit to the provided front-view reference.`;
 
+      if (
+        imageModel === IMAGE_MODELS.flux2Pro ||
+        imageModel === IMAGE_MODELS.flux2ProKontext
+      ) {
+        const costumeSwap =
+          mode === "costume" && imageModel === IMAGE_MODELS.flux2ProKontext;
+        if (costumeSwap && !supportImageUrl) {
+          throw new Error(
+            "Accept the base character before swapping a costume with Kontext."
+          );
+        }
+        if (costumeSwap && supportImageUrl) {
+          const data = await falSubscribe<
+            Record<string, unknown>,
+            { images: FalFile[] }
+          >(client, FAL_MODELS.fluxKontextDev, {
+            prompt: kontextCostumePrompt({ costumeDescription, view }),
+            image_url: supportImageUrl,
+            num_inference_steps: 28,
+            guidance_scale: 2.5,
+            resolution_mode: "match_input",
+            num_images: 1,
+            output_format: "jpeg",
+            seed,
+            enable_safety_checker: true,
+          });
+          const url = data.images?.[0]?.url;
+          if (!url) throw new Error("Flux Kontext returned no image");
+          return url;
+        }
+        if (supportImageUrl) {
+          const data = await falSubscribe<
+            Record<string, unknown>,
+            { images: FalFile[] }
+          >(client, FAL_MODELS.flux2ProEdit, {
+            prompt: flux2EditPrompt({ mode, costumeDescription, view }),
+            image_urls: [supportImageUrl],
+            image_size: "portrait_4_3",
+            output_format: "jpeg",
+            seed,
+            safety_tolerance: "2",
+            enable_safety_checker: true,
+          });
+          const url = data.images?.[0]?.url;
+          if (!url) throw new Error("Flux 2 Pro edit returned no image");
+          return url;
+        }
+        const data = await falSubscribe<
+          Record<string, unknown>,
+          { images: FalFile[] }
+        >(client, FAL_MODELS.flux2Pro, {
+          prompt: flux2TextPrompt({
+            mode,
+            name,
+            description,
+            costumeDescription,
+            view,
+          }),
+          image_size: "portrait_4_3",
+          output_format: "jpeg",
+          seed,
+          safety_tolerance: "2",
+          enable_safety_checker: true,
+        });
+        const url = data.images?.[0]?.url;
+        if (!url) throw new Error("Flux 2 Pro returned no image");
+        return url;
+      }
+
       if (imageModel === IMAGE_MODELS.flux) {
         if (supportImageUrl) {
           const data = await falSubscribe<
@@ -494,9 +626,17 @@ export async function POST(request: Request) {
     }
     await Promise.all(sideBackJobs);
 
+    const flux2 =
+      imageModel === IMAGE_MODELS.flux2Pro ||
+      imageModel === IMAGE_MODELS.flux2ProKontext;
     return NextResponse.json({
-      provider:
-        imageModel === IMAGE_MODELS.flux
+      provider: flux2
+        ? mode === "costume" && imageModel === IMAGE_MODELS.flux2ProKontext
+          ? FAL_MODELS.fluxKontextDev
+          : supportForOthers
+            ? FAL_MODELS.flux2ProEdit
+            : FAL_MODELS.flux2Pro
+        : imageModel === IMAGE_MODELS.flux
           ? supportForOthers
             ? FAL_MODELS.fluxGeneral
             : FAL_MODELS.fluxDev

@@ -40,7 +40,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Models (wired)
 
-- Image default: **Anything V5 local (free)** (CUDA checkpoint via `scripts/anything_v5_infer.py`). Dropdown also keeps **NoobAI XL V-Pred (local)** (`scripts/noobai_xl_infer.py`, Euler + `v_prediction`), **Anything V5 online (cheap)** (`fal-ai/lora`), and **Flux (expensive)**. Anything V5 and Flux take optional reference images (IP-Adapter). NoobAI XL V-Pred is text-only.
+- Image default: **Anything V5 local (free)** (CUDA checkpoint via `scripts/anything_v5_infer.py`). Dropdown also keeps **NoobAI XL V-Pred (local)** (`scripts/noobai_xl_infer.py`, Euler + `v_prediction`), **Anything V5 online (cheap)** (`fal-ai/lora`), **Flux (expensive)**, **Flux 2 Pro** (`fal-ai/flux-2-pro`), and **Flux 2 Pro + Kontext**. Anything V5 and Flux take optional reference images (IP-Adapter). NoobAI XL V-Pred is text-only. Flux 2 Pro draws the base character; side and back edit that front. **Flux 2 Pro + Kontext** uses the same base, then `fal-ai/flux-kontext/dev` for costume swaps.
 - Video default: **Vidu Q2** (`fal-ai/vidu/q2/reference-to-video`, default res `520p`); alt **MiniMax H3 Max**.
 - TTS: ElevenLabs v4 · Lipsync: local SadTalker (CUDA on the user’s machine via `SADTALKER_ROOT`).
 - Character images default to the **local** Anything V5 checkpoint (Williams CUDA env). NoobAI XL V-Pred is the other local image checkpoint (`NOOBAI_XL_CHECKPOINT`, same Python env). Fal Anything V5, Flux, and video still run on **fal cloud GPUs**. Local CUDA is also used for lipsync.
@@ -49,7 +49,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 | Step | Endpoint | Code |
 |------|----------|------|
-| Characters / costumes | Anything V5 local (free), NoobAI XL V-Pred (local), Anything V5 online (cheap) via `fal-ai/lora`, or Flux (expensive) | `api/generate/character` |
+| Characters / costumes | Anything V5 local (free), NoobAI XL V-Pred (local), Anything V5 online (cheap) via `fal-ai/lora`, Flux (expensive), Flux 2 Pro, or Flux 2 Pro + Kontext | `api/generate/character` |
 | Silent clips | Vidu Q2 (default) or MiniMax H3 Max | `api/generate/clip` |
 | Voice | `elevenlabs/tts/eleven-v4` | `api/generate/tts` |
 | Lipsync | Local SadTalker | `api/generate/lipsync` + `scripts/sadtalker_infer.py` |

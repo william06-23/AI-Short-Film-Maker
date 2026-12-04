@@ -16,7 +16,7 @@ Double-click `Start Shortstage.bat` in the project folder. It uses relative path
 
 | Step | Name | Model | What you do |
 |------|------|-------|-------------|
-| 1 | **Character design** | **Anything V5 local (free)** (default), **NoobAI XL V-Pred (local)**, **Anything V5 online (cheap)**, or **Flux (expensive)** | Full-width cast cards. Upload and/or generate front/side/back. **Lead** = gray base + costumes; **NPC** = one outfit. Text required. Anything V5 and Flux can use a reference photo (IP-Adapter). NoobAI XL V-Pred is text-only and uses v-prediction. |
+| 1 | **Character design** | **Anything V5 local (free)** (default), **NoobAI XL V-Pred (local)**, **Anything V5 online (cheap)**, **Flux (expensive)**, **Flux 2 Pro**, or **Flux 2 Pro + Kontext** | Full-width cast cards. Upload and/or generate front/side/back. **Lead** = gray base + costumes; **NPC** = one outfit. Text required. Anything V5 and Flux can use a reference photo (IP-Adapter). NoobAI XL V-Pred is text-only and uses v-prediction. Flux 2 Pro draws the base character. Flux 2 Pro + Kontext swaps costumes with Kontext. |
 | 2 | **Scene planning** | — | Design each scene: title, description, cast + costume. |
 | 3 | **Generate & edit** | **Vidu Q2** (default) or **MiniMax H3 Max** | Silent acting clips from cast refs. Duration is per-clip; Vidu resolution defaults to **520p** (~480). Switch models in **Models**. |
 | 4 | **Audio & lipsync** | **ElevenLabs v4 TTS** + **SadTalker** (local) | Write the script. Generate builds voice audio + lipsync video per line. |
@@ -90,7 +90,19 @@ Used for multi-view outfit / character reference sheets (front, side, back).
 | **Accepts audio?** | No. |
 | **Outputs** | Still images (`images[].url`), JPEG/PNG. Fixed to 3 views per generate in this app. Not video. |
 
-### 4. MiniMax H3 Max Reference-to-Video — `minimax/h3-max/reference-to-video`
+### 4. Flux 2 Pro — `fal-ai/flux-2-pro` (+ Kontext costume edits)
+
+Two menu choices. Both draw the base character (and an NPC’s single outfit) with Flux 2 Pro. Side and back use `fal-ai/flux-2-pro/edit` on the front so the turnaround stays the same person.
+
+| | |
+|--|--|
+| **Flux 2 Pro** | Base, NPC, and costumes stay on Flux 2 Pro. A costume edits the accepted base (`fal-ai/flux-2-pro/edit`). |
+| **Flux 2 Pro + Kontext** | Base and NPC still use Flux 2 Pro. A lead costume is an edit of the accepted base through `fal-ai/flux-kontext/dev` (28 steps, guidance 2.5, `resolution_mode: match_input`). |
+| **Size** | `portrait_4_3` for Flux 2 Pro. Kontext matches the source image. |
+| **Accepts images?** | Front can start from a reference photo via the edit endpoint. Costumes need the accepted base front. |
+| **Outputs** | JPEG stills, one per requested view. |
+
+### 5. MiniMax H3 Max Reference-to-Video — `minimax/h3-max/reference-to-video`
 
 Used for silent acting clips in Step 3.
 
@@ -101,7 +113,7 @@ Used for silent acting clips in Step 3.
 | **Accepts audio?** | Optional reference / target audio (not used for dialogue here; clips stay silent acting). |
 | **Outputs** | One video file URL. Length follows `duration` (may run ~0.7 s longer). Shortstage defaults to **5 s** silent clips. |
 
-### 5. ElevenLabs v4 TTS — `elevenlabs/tts/eleven-v4` (`model_id: eleven_v4`)
+### 6. ElevenLabs v4 TTS — `elevenlabs/tts/eleven-v4` (`model_id: eleven_v4`)
 
 Used for dialogue voice audio in Step 4.
 
@@ -115,7 +127,7 @@ Used for dialogue voice audio in Step 4.
 
 > Note: the older path name `fal-ai/elevenlabs/text-to-speech` is not the live v4 endpoint; Shortstage uses fal’s **`elevenlabs/tts/eleven-v4`** route, which is ElevenLabs model `eleven_v4`.
 
-### 6. SadTalker — local lip-sync ([OpenTalker/SadTalker](https://github.com/OpenTalker/SadTalker))
+### 7. SadTalker — local lip-sync ([OpenTalker/SadTalker](https://github.com/OpenTalker/SadTalker))
 
 Used after TTS to drive a talking-head (or still) from a face image + audio.
 

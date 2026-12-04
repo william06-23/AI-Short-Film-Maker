@@ -5,6 +5,9 @@ import { createFalClient, type FalClient } from "@fal-ai/client";
 export const FAL_MODELS = {
   fluxDev: "fal-ai/flux/dev",
   fluxGeneral: "fal-ai/flux-general",
+  flux2Pro: "fal-ai/flux-2-pro",
+  flux2ProEdit: "fal-ai/flux-2-pro/edit",
+  fluxKontextDev: "fal-ai/flux-kontext/dev",
   /** SD1.5 + custom checkpoint / IP-Adapter (Anything V5). */
   sdLora: "fal-ai/lora",
   minimaxRef2Video: "minimax/h3-max/reference-to-video",
