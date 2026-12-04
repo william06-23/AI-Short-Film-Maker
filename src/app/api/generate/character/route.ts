@@ -68,7 +68,7 @@ function viewPrompt(opts: {
       `Full-body anime character reference sheet tile, ${angle}, of ${person}.`,
       `Same anime character identity and body as the reference: ${look}.`,
       `Wearing this outfit: ${costume}.`,
-      "Clean neutral studio backdrop, even lighting, anime production turnaround, high detail, no text, no watermark, no collage.",
+      "Plain white background. Keep the background white. Even lighting, anime production turnaround, high detail, no text, no watermark, no collage.",
     ].join(" ");
   }
 
@@ -76,7 +76,7 @@ function viewPrompt(opts: {
     `Full-body anime character reference sheet tile, ${angle}, of ${person}.`,
     `Look / face / body: ${look}.`,
     "Wearing plain medium-gray clothes only (simple gray shirt and pants), no logos.",
-    "Clean neutral studio backdrop, even lighting, anime production turnaround, high detail, no text, no watermark, no collage.",
+    "Plain white background. Keep the background white. Even lighting, anime production turnaround, high detail, no text, no watermark, no collage.",
   ].join(" ");
 }
 
@@ -109,7 +109,7 @@ function localViewPrompt(opts: {
     `${person}, ${angle}, full-body anime turnaround.`,
     `Wearing ${outfit}.`,
     identity,
-    "Neutral studio backdrop, even lighting, no text.",
+    "Plain white background. Keep the background white. Even lighting, no text.",
   ]
     .filter(Boolean)
     .join(" ");
@@ -139,7 +139,7 @@ function noobaiViewPrompt(opts: {
     look,
     `${person}, ${angle}, full body, solo`,
     `wearing ${outfit}`,
-    "neutral studio backdrop, even lighting, no text",
+    "plain white background. Keep the background white. Even lighting, no text",
   ].join(", ");
 }
 
@@ -166,7 +166,7 @@ function flux2TextPrompt(opts: {
     `Anime character reference, full body, ${anglePhrase(opts.view)}, of ${person}.`,
     look,
     `Wearing ${outfit}.`,
-    "Neutral studio backdrop, even lighting, no text, no watermark.",
+    "Plain white background. Keep the background white. Even lighting, no text, no watermark.",
   ]
     .filter(Boolean)
     .join(" ");
@@ -181,18 +181,18 @@ function flux2EditPrompt(opts: {
   if (opts.mode === "costume") {
     const costume = opts.costumeDescription.trim() || "a distinct outfit";
     if (opts.view === "front") {
-      return `Change only the clothes to ${costume}. Keep the same person, face, hair, and body. Full body, front view, neutral studio backdrop, no text.`;
+      return `Change only the clothes to ${costume}. Keep the same person, face, hair, and body. Full body, front view, plain white background. Keep the background white. No text.`;
     }
-    return `Show this same character in a ${angle}. Keep the same person and the same outfit. Full body, neutral studio backdrop, no text.`;
+    return `Show this same character in a ${angle}. Keep the same person and the same outfit. Full body, plain white background. Keep the background white. No text.`;
   }
   if (opts.view === "front") {
     const outfit =
       opts.mode === "npc"
         ? opts.costumeDescription.trim() || "a distinct outfit"
         : "a plain medium-gray shirt and pants, no logos";
-    return `Make a full-body front-view anime character sheet of this person. Keep their face and hair. Wearing ${outfit}. Neutral studio backdrop, no text.`;
+    return `Make a full-body front-view anime character sheet of this person. Keep their face and hair. Wearing ${outfit}. Plain white background. Keep the background white. No text.`;
   }
-  return `Show this same character in a ${angle}. Keep the same face, hair, clothes, and proportions. Full body, neutral studio backdrop, no text.`;
+  return `Show this same character in a ${angle}. Keep the same face, hair, clothes, and proportions. Full body, plain white background. Keep the background white. No text.`;
 }
 
 function kontextCostumePrompt(opts: {
@@ -201,9 +201,9 @@ function kontextCostumePrompt(opts: {
 }): string {
   const costume = opts.costumeDescription.trim() || "a distinct outfit";
   if (opts.view === "front") {
-    return `Change only the clothes to ${costume}. Keep the same person, face, hair, and body. Full body, front view, neutral studio backdrop, no text.`;
+    return `Change only the clothes to ${costume}. Keep the same person, face, hair, and body. Full body, front view, plain white background. Keep the background white. No text.`;
   }
-  return `Show this same character in a ${anglePhrase(opts.view)}. Keep the same person and the same outfit. Full body, neutral studio backdrop, no text.`;
+  return `Show this same character in a ${anglePhrase(opts.view)}. Keep the same person and the same outfit. Full body, plain white background. Keep the background white. No text.`;
 }
 
 function parseMode(value: unknown): Mode {

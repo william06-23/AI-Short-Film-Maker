@@ -16,7 +16,7 @@ Double-click `Start Shortstage.bat` in the project folder. It uses relative path
 
 | Step | Name | Model | What you do |
 |------|------|-------|-------------|
-| 1 | **Character design** | **Anything V5 local (free)** (default), **NoobAI XL V-Pred (local)**, **Anything V5 online (cheap)**, **Flux (mid price)**, **Flux 2 Pro (expensive)**, or **Flux 2 Pro + Kontext (expensive)** | Full-width cast cards. Upload and/or generate front/side/back. **Lead** = gray base + costumes; **NPC** = one outfit. Text required. Anything V5 and Flux can use a reference photo (IP-Adapter). NoobAI XL V-Pred is text-only and uses v-prediction. Flux 2 Pro draws the base character. Flux 2 Pro + Kontext swaps costumes with Kontext. |
+| 1 | **Character design** | **Anything V5 local (free)** (default), **NoobAI XL V-Pred (local)**, **Anything V5 online (cheap)**, **Flux (mid price)**, **Flux 2 Pro (expensive)**, or **Flux 2 Pro + Kontext (expensive)** | Full-width cast cards. Upload and/or generate front/side/back. **Lead** = gray base + costumes; **NPC** = one outfit. Text required. Generated sheets ask for a plain white background. Anything V5 and Flux can use a reference photo (IP-Adapter). NoobAI XL V-Pred is text-only and uses v-prediction. Flux 2 Pro draws the base character. Flux 2 Pro + Kontext swaps costumes with Kontext. |
 | 2 | **Scene planning** | — | Design each scene: title, description, cast + costume. |
 | 3 | **Generate & edit** | **Vidu Q2** (default) or **MiniMax H3 Max** | Silent acting clips from cast refs. Duration is per-clip; Vidu resolution defaults to **520p** (~480). Switch models in **Models**. |
 | 4 | **Audio & lipsync** | **ElevenLabs v4 TTS** + **SadTalker** (local) | Write the script. Generate builds voice audio + lipsync video per line. |
