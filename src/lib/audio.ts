@@ -1,5 +1,5 @@
 import type { DialogueLine, FilmScript, SceneClip } from "@/lib/types";
-import { falFetchInit } from "@/lib/fal-client";
+import { accessErrorMessage, falFetchInit } from "@/lib/fal-client";
 import { readResponseJson } from "@/lib/fetch-json";
 import {
   mediaToDataUri,
@@ -157,13 +157,10 @@ export async function runLipsyncAndAudio(
     }>(ttsRes);
     if (!ttsRes.ok || !ttsData.audioUrl) {
       throw new Error(
-        ttsData.error === "unauthorized"
-          ? "Unlock generate (top right): access password or your own fal key."
-          : ttsData.error === "invalid_byok"
-            ? "That fal API key does not look valid."
-            : ttsData.error === "missing_fal_key"
-              ? "No fal key available. Unlock with the password or paste your own key."
-              : ttsData.message || ttsData.error || "TTS failed"
+        accessErrorMessage(
+          ttsData.error,
+          ttsData.message || ttsData.error || "TTS failed"
+        )
       );
     }
     audioUrl = await stashMedia(ttsData.audioUrl);

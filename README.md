@@ -42,7 +42,7 @@ If neither host key nor a visitor fal key is available, generate falls back to s
 
 Generate APIs only accept inline `data:` media (no arbitrary remote URLs forwarded to fal), and are rate-limited.
 
-**Auth / keys:** Access password unlocks host `FAL_KEY` (10 failed tries per hour, plus hourly host spend caps), or paste your own fal key (BYOK, session-only). Keep the app **private** while using the shared password.
+**Auth / keys:** Access password unlocks host `FAL_KEY` (10 failed tries per hour, plus hourly host spend caps), or paste your own fal key (BYOK, session-only). If `SHORTSTAGE_ACCESS_PASSWORD` is empty, the host key is used without a password. If `FAL_KEY` is also empty, the unlock button stays locked and the card asks for your own fal key. Keep the app **private** while using the shared password.
 
 ## Where media is stored
 

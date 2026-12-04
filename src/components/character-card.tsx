@@ -159,10 +159,18 @@ export function CharacterCard({
   useEffect(() => {
     const unsubImage = subscribeImageModelPref(setImageModel);
     const unsubCostume = subscribeCostumeImageModelPref(setCostumeImageModel);
-    const unsubAuth = subscribeGenerateAccess(() => {
+    const unsubAuth = subscribeGenerateAccess((detail) => {
+      if (detail && detail.ok === false && detail.message) {
+        setError(detail.message);
+        return;
+      }
       if (!hasGenerateAccess()) return;
       setError((current) =>
-        current?.includes("Unlock generate") ? null : current
+        current?.includes("Unlock generate") ||
+        current?.includes("access password") ||
+        current?.includes("host fal key")
+          ? null
+          : current
       );
     });
     return () => {

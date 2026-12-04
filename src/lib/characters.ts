@@ -6,7 +6,7 @@ import type {
   CharacterViews,
 } from "@/lib/types";
 import { emptyViews, mergeViews } from "@/lib/character-views";
-import { falFetchInit } from "@/lib/fal-client";
+import { accessErrorMessage, falFetchInit } from "@/lib/fal-client";
 import { readResponseJson } from "@/lib/fetch-json";
 import {
   mediaToDataUriOrNull,
@@ -314,13 +314,7 @@ export async function generateCharacterViews(
 }
 
 function authErrorMessage(code: string): string {
-  if (code === "unauthorized") {
-    return "Unlock generate (top right): access password or your own fal key.";
-  }
-  if (code === "invalid_byok") {
-    return "That fal API key does not look valid.";
-  }
-  return "No fal key available. Unlock with the password or paste your own key.";
+  return accessErrorMessage(code, "Could not generate. Try again.");
 }
 
 /** Costume generation edits the accepted base. Flux 2 Pro + Kontext uses Kontext; other models keep their own path. */

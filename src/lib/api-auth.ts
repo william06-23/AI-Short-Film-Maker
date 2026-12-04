@@ -42,8 +42,12 @@ function fingerprint(value: string): string {
   return createHash("sha256").update(value).digest("hex").slice(0, 24);
 }
 
+function configuredAccessPassword(): string {
+  return process.env.SHORTSTAGE_ACCESS_PASSWORD?.trim() ?? "";
+}
+
 function passwordMatches(provided: string): boolean {
-  const expected = process.env.SHORTSTAGE_ACCESS_PASSWORD?.trim() ?? "";
+  const expected = configuredAccessPassword();
   if (!expected || !provided) return false;
   const a = Buffer.from(provided);
   const b = Buffer.from(expected);
@@ -174,10 +178,66 @@ export function enforceHostSpendQuota(
   );
 }
 
+const NO_HOST_KEY = {
+  error: "missing_fal_key",
+  message:
+    "No host fal key is set on this computer. Paste your own fal key.",
+} as const;
+
+export type AccessCheck =
+  | { ok: true }
+  | { ok: false; status: number; error: string; message: string };
+
+/**
+ * Whether the saved password or fal key can actually generate.
+ * Does not count a miss toward the hourly lock.
+ */
+export async function inspectAccess(request: Request): Promise<AccessCheck> {
+  // Confirms credentials without starting a paid generation.
+  const byok = readByok(request);
+  if (byok) {
+    const accepted = await acceptByok(byok);
+    if (!accepted.ok) {
+      const body = (await accepted.response.json()) as {
+        error?: string;
+        message?: string;
+      };
+      return {
+        ok: false,
+        status: accepted.response.status,
+        error: body.error || "invalid_byok",
+        message: body.message || "That fal API key was rejected.",
+      };
+    }
+    return { ok: true };
+  }
+
+  const provided = readPassword(request);
+  if (configuredAccessPassword()) {
+    if (!passwordMatches(provided)) {
+      return {
+        ok: false,
+        status: 401,
+        error: "unauthorized",
+        message: provided
+          ? "That access password was not accepted."
+          : "Enter the access password, or paste your own fal key.",
+      };
+    }
+  }
+
+  if (!getHostFalKey()) {
+    return { ok: false, status: 503, ...NO_HOST_KEY };
+  }
+
+  return { ok: true };
+}
+
 /**
  * Paid fal work requires either:
- * - the access password (uses host FAL_KEY, quota-capped), or
+ * - the access password when one is configured (uses host FAL_KEY, quota-capped), or
  * - a fal-verified visitor key via x-fal-key (BYOK; never logged).
+ * With no access password configured, the host key is used directly.
  */
 export async function requireFalAccess(
   request: Request,
@@ -189,7 +249,7 @@ export async function requireFalAccess(
   }
 
   const password = readPassword(request);
-  if (!passwordMatches(password)) {
+  if (configuredAccessPassword() && !passwordMatches(password)) {
     return rejectBadPassword(request);
   }
 
@@ -197,14 +257,7 @@ export async function requireFalAccess(
   if (!hostKey) {
     return {
       ok: false,
-      response: NextResponse.json(
-        {
-          error: "missing_fal_key",
-          message:
-            "Host FAL_KEY is not configured. Paste your own fal key instead.",
-        },
-        { status: 503 }
-      ),
+      response: NextResponse.json(NO_HOST_KEY, { status: 503 }),
     };
   }
 

@@ -6,8 +6,10 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  confirmGenerateAccess,
   getAccessPassword,
   getVisitorFalKey,
+  publishAccessNotice,
   setAccessPassword,
   setVisitorFalKey,
   subscribeGenerateAccess,
@@ -20,6 +22,8 @@ export function FalKeyPanel() {
   const [mode, setMode] = useState<"password" | "byok">("password");
   const [savedPassword, setSavedPassword] = useState(false);
   const [savedKey, setSavedKey] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
   const buttonRef = useRef<HTMLDivElement>(null);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(
     null
@@ -35,7 +39,19 @@ export function FalKeyPanel() {
     if (storedPassword) setMode("password");
     else if (storedKey) setMode("byok");
     else setMode("password");
-    return subscribeGenerateAccess(() => {
+    if (storedPassword || storedKey) {
+      void confirmGenerateAccess(storedPassword, storedKey).then((result) => {
+        if (result.ok) return;
+        setSavedPassword(false);
+        setSavedKey(false);
+        setNotice(result.message);
+        setAccessPassword("");
+        setVisitorFalKey("");
+        publishAccessNotice({ ok: false, message: result.message });
+      });
+    }
+    return subscribeGenerateAccess((detail) => {
+      if (detail && detail.ok === false) return;
       setSavedKey(Boolean(getVisitorFalKey()));
       setSavedPassword(Boolean(getAccessPassword()));
     });
@@ -128,21 +144,47 @@ export function FalKeyPanel() {
             />
           )}
 
+          {notice ? (
+            <p className="mt-2 text-xs text-destructive">{notice}</p>
+          ) : null}
+
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Button
               type="button"
               size="xs"
+              disabled={checking}
               onClick={() => {
-                if (mode === "password") {
-                  setVisitorFalKey("");
-                  setFalKey("");
-                  setAccessPassword(password);
-                } else {
-                  setAccessPassword("");
-                  setPassword("");
-                  setVisitorFalKey(falKey);
-                }
-                setOpen(false);
+                void (async () => {
+                  setChecking(true);
+                  const nextPassword = mode === "password" ? password : "";
+                  const nextKey = mode === "byok" ? falKey : "";
+                  const result = await confirmGenerateAccess(
+                    nextPassword,
+                    nextKey
+                  );
+                  setChecking(false);
+                  if (!result.ok) {
+                    setNotice(result.message);
+                    setSavedPassword(false);
+                    setSavedKey(false);
+                    publishAccessNotice({
+                      ok: false,
+                      message: result.message,
+                    });
+                    return;
+                  }
+                  setNotice(null);
+                  if (mode === "password") {
+                    setVisitorFalKey("");
+                    setFalKey("");
+                    setAccessPassword(password);
+                  } else {
+                    setAccessPassword("");
+                    setPassword("");
+                    setVisitorFalKey(falKey);
+                  }
+                  setOpen(false);
+                })();
               }}
             >
               Save for this session

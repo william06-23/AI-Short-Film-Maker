@@ -1,5 +1,5 @@
 import type { Character, Scene, SceneClip } from "@/lib/types";
-import { falFetchInit } from "@/lib/fal-client";
+import { accessErrorMessage, falFetchInit } from "@/lib/fal-client";
 import { readResponseJson } from "@/lib/fetch-json";
 import { DEFAULT_CLIP_DURATION_SEC } from "@/lib/generation-models";
 import { mediaToDataUri, stashMedia } from "@/lib/local-media";
@@ -229,13 +229,10 @@ export async function generateClipMedia(
     }>(res);
     if (!res.ok || !data.mediaUrl) {
       throw new Error(
-        data.error === "unauthorized"
-          ? "Unlock generate (top right): access password or your own fal key."
-          : data.error === "invalid_byok"
-            ? "That fal API key does not look valid."
-            : data.error === "missing_fal_key"
-              ? "No fal key available. Unlock with the password or paste your own key."
-              : data.message || data.error || "Clip generation failed"
+        accessErrorMessage(
+          data.error,
+          data.message || data.error || "Clip generation failed"
+        )
       );
     }
     return stashMedia(data.mediaUrl);
