@@ -2,6 +2,8 @@ import "server-only";
 
 import { createFalClient, type FalClient } from "@fal-ai/client";
 
+import { currentAbortSignal } from "@/lib/request-abort";
+
 export const FAL_MODELS = {
   fluxDev: "fal-ai/flux/dev",
   fluxGeneral: "fal-ai/flux-general",
@@ -76,6 +78,7 @@ export async function falSubscribe<TInput extends Record<string, unknown>, TOut>
   const result = await client.subscribe(modelId, {
     input,
     logs: false,
+    abortSignal: currentAbortSignal(),
   });
   return result.data as TOut;
 }

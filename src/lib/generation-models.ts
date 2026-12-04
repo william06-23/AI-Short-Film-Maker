@@ -72,6 +72,11 @@ export function anythingLookWarn(model: ImageModelId, length: number): boolean {
   return isAnythingV5(model) && length > ANYTHING_V5_LOOK_WARN_CHARS;
 }
 
+export function imageModelLabel(value: unknown): string {
+  const match = IMAGE_MODEL_OPTIONS.find((option) => option.id === value);
+  return match?.label ?? "";
+}
+
 export function parseImageModel(value: unknown): ImageModelId {
   if (value === IMAGE_MODELS.flux) return IMAGE_MODELS.flux;
   if (value === IMAGE_MODELS.anythingV5) return IMAGE_MODELS.anythingV5;

@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import {
   Check,
   ImagePlus,
-  LoaderCircle,
   Pencil,
   RotateCcw,
   Shirt,
+  Square,
   Trash2,
   X,
 } from "lucide-react";
@@ -38,12 +38,17 @@ import {
   IMAGE_LOOK_HARD_MAX,
   IMAGE_MODEL_OPTIONS,
   anythingLookWarn,
+  imageModelLabel,
   type ImageModelId,
 } from "@/lib/generation-models";
+import { hasGenerateAccess, subscribeGenerateAccess } from "@/lib/fal-client";
 import { stashMedia } from "@/lib/local-media";
 import {
+  getCostumeImageModelPref,
   getImageModelPref,
+  setCostumeImageModelPref,
   setImageModelPref,
+  subscribeCostumeImageModelPref,
   subscribeImageModelPref,
 } from "@/lib/model-prefs";
 import type {
@@ -73,6 +78,59 @@ const VIEW_LABEL: Record<CharacterViewKey, string> = {
   back: "Back",
 };
 
+function takeModel(
+  takes: { model?: string }[] | undefined,
+  selectedId: string | null | undefined
+): string | undefined {
+  if (!takes?.length) return undefined;
+  const index = takeIndex(takes, selectedId);
+  return index >= 0 ? takes[index]?.model : undefined;
+}
+
+function GeneratedWith({ model }: { model?: string }) {
+  const label = imageModelLabel(model);
+  if (!label) return null;
+  return (
+    <p className="mt-1 text-[11px] text-muted-foreground">
+      Generated with {label}
+    </p>
+  );
+}
+
+function stopped(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === "AbortError" || error.message === "aborted")
+  );
+}
+
+function ModelSelect({
+  label,
+  value,
+  onPick,
+}: {
+  label: string;
+  value: ImageModelId;
+  onPick: (value: ImageModelId) => void;
+}) {
+  return (
+    <label className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+      {label}
+      <select
+        className="h-8 min-w-[12rem] rounded-lg border border-input bg-transparent px-2 text-sm text-foreground"
+        value={value}
+        onChange={(event) => onPick(event.target.value as ImageModelId)}
+      >
+        {IMAGE_MODEL_OPTIONS.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function CharacterCard({
   character,
   index,
@@ -92,8 +150,27 @@ export function CharacterCard({
   const [imageModel, setImageModel] = useState<ImageModelId>(() =>
     getImageModelPref()
   );
+  const [costumeImageModel, setCostumeImageModel] = useState<ImageModelId>(
+    () => getCostumeImageModelPref()
+  );
+  const characterAbort = useRef<AbortController | null>(null);
+  const costumeAbort = useRef<AbortController | null>(null);
 
-  useEffect(() => subscribeImageModelPref(setImageModel), []);
+  useEffect(() => {
+    const unsubImage = subscribeImageModelPref(setImageModel);
+    const unsubCostume = subscribeCostumeImageModelPref(setCostumeImageModel);
+    const unsubAuth = subscribeGenerateAccess(() => {
+      if (!hasGenerateAccess()) return;
+      setError((current) =>
+        current?.includes("Unlock generate") ? null : current
+      );
+    });
+    return () => {
+      unsubImage();
+      unsubCostume();
+      unsubAuth();
+    };
+  }, []);
 
   const kind: CharacterKind = character.kind === "npc" ? "npc" : "lead";
   const views = ensureViews(character.views);
@@ -128,6 +205,9 @@ export function CharacterCard({
     keys: CharacterViewKey[]
   ) {
     if (!keys.length) return;
+    characterAbort.current?.abort();
+    const controller = new AbortController();
+    characterAbort.current = controller;
     setError(null);
     setBusyViews(keys);
     const inputs = characterLookInputs(character);
@@ -138,10 +218,15 @@ export function CharacterCard({
         character,
         nextAttempt,
         keys,
-        imageModel
+        imageModel,
+        controller.signal
       );
       setAttempt(nextAttempt);
-      const next = appendTake(character.viewTakes ?? [], nextViews);
+      const next = appendTake(
+        character.viewTakes ?? [],
+        nextViews,
+        imageModel
+      );
       const staleLeft =
         changed &&
         (["front", "side", "back"] as const).some(
@@ -155,31 +240,47 @@ export function CharacterCard({
         ...(staleLeft ? {} : { viewInputs: inputs }),
       });
     } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Could not generate. Try again."
-      );
+      if (characterAbort.current !== controller) return;
       onChange(character.id, {
         status: complete ? "preview" : "draft",
       });
+      if (stopped(error)) return;
+      setError(
+        error instanceof Error ? error.message : "Could not generate. Try again."
+      );
     } finally {
+      if (characterAbort.current === controller) characterAbort.current = null;
       setBusyViews([]);
     }
+  }
+
+  function stopCharacterGenerate() {
+    characterAbort.current?.abort();
   }
 
   async function runGenerateCostume(
     costume: CharacterCostume,
     nextAttempt: number
   ) {
+    costumeAbort.current?.abort();
+    const controller = new AbortController();
+    costumeAbort.current = controller;
     setError(null);
     patchCostume(costume.id, { status: "generating" });
     try {
       const nextViews = await generateCostumeViews(
         character,
         costume,
-        nextAttempt
+        nextAttempt,
+        costumeImageModel,
+        controller.signal
       );
       setCostumeAttempt(nextAttempt);
-      const next = appendTake(costume.viewTakes ?? [], nextViews);
+      const next = appendTake(
+        costume.viewTakes ?? [],
+        nextViews,
+        costumeImageModel
+      );
       patchCostume(costume.id, {
         views: next.value,
         viewTakes: next.takes,
@@ -187,15 +288,23 @@ export function CharacterCard({
         status: "preview",
       });
     } catch (error) {
+      if (costumeAbort.current !== controller) return;
+      patchCostume(costume.id, {
+        status: costume.views ? "preview" : "draft",
+      });
+      if (stopped(error)) return;
       setError(
         error instanceof Error
           ? error.message
           : "Could not generate costume. Try again."
       );
-      patchCostume(costume.id, {
-        status: costume.views ? "preview" : "draft",
-      });
+    } finally {
+      if (costumeAbort.current === controller) costumeAbort.current = null;
     }
+  }
+
+  function stopCostumeGenerate() {
+    costumeAbort.current?.abort();
   }
 
   function browseBase(delta: -1 | 1) {
@@ -375,6 +484,9 @@ export function CharacterCard({
             />
           ))}
         </div>
+        <GeneratedWith
+          model={takeModel(character.viewTakes, character.selectedViewTakeId)}
+        />
 
         {costumes.length > 0 && (
           <>
@@ -475,6 +587,9 @@ export function CharacterCard({
             />
           ))}
         </div>
+        <GeneratedWith
+          model={takeModel(character.viewTakes, character.selectedViewTakeId)}
+        />
 
         {costumes.length > 0 && (
           <div className="mt-3">
@@ -593,7 +708,10 @@ export function CharacterCard({
           />
           <p className="flex justify-between gap-2 text-[11px] text-muted-foreground">
             <span>
-              {anythingLookWarn(imageModel, activeCostume.description.length)
+              {anythingLookWarn(
+              costumeImageModel,
+              activeCostume.description.length
+            )
                 ? `Anything V5 works best under ~${ANYTHING_V5_LOOK_WARN_CHARS} chars.`
                 : ""}
             </span>
@@ -637,12 +755,23 @@ export function CharacterCard({
                 />
               ))}
             </div>
+            <GeneratedWith
+              model={takeModel(
+                activeCostume.viewTakes,
+                activeCostume.selectedViewTakeId
+              )}
+            />
             <div className="flex flex-wrap gap-2">
               {activeCostume.status === "generating" ? (
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <LoaderCircle className="size-3.5 animate-spin" />
-                  Generating costume…
-                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={stopCostumeGenerate}
+                >
+                  <Square />
+                  Stop
+                </Button>
               ) : (
                 <>
                   <Button
@@ -683,6 +812,33 @@ export function CharacterCard({
             Generate costume
           </Button>
         )}
+
+        {activeCostume.status === "generating" && !activeCostume.views ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-3"
+            onClick={stopCostumeGenerate}
+          >
+            <Square />
+            Stop
+          </Button>
+        ) : null}
+
+        <div className="mt-3 space-y-1">
+          <ModelSelect
+            label="Costume model"
+            value={costumeImageModel}
+            onPick={(next) => {
+              setCostumeImageModel(next);
+              setCostumeImageModelPref(next);
+            }}
+          />
+          <p className="text-[11px] text-muted-foreground">
+            Kontext is only recommended for costumes.
+          </p>
+        </div>
 
         {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
       </article>
@@ -1007,16 +1163,24 @@ export function CharacterCard({
               />
             ))}
           </div>
+          <GeneratedWith
+            model={takeModel(character.viewTakes, character.selectedViewTakeId)}
+          />
         </div>
       </div>
 
       <div className="mt-4 space-y-2 border-t border-border/70 pt-3">
         <div className="flex flex-wrap items-center gap-2">
           {character.status === "generating" || busyViews.length > 0 ? (
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <LoaderCircle className="size-3.5 animate-spin" />
-              Generating…
-            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={stopCharacterGenerate}
+            >
+              <Square />
+              Stop
+            </Button>
           ) : (
             <>
               {missing.length > 0 ? (
@@ -1055,24 +1219,27 @@ export function CharacterCard({
           )}
         </div>
 
-        <label className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-          Model
-          <select
-            className="h-8 min-w-[12rem] rounded-lg border border-input bg-transparent px-2 text-sm text-foreground"
+        <div className="space-y-1">
+          <ModelSelect
+            label="Character model"
             value={imageModel}
-            onChange={(event) => {
-              const next = event.target.value as ImageModelId;
+            onPick={(next) => {
               setImageModel(next);
               setImageModelPref(next);
             }}
-          >
-            {IMAGE_MODEL_OPTIONS.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+          />
+          <ModelSelect
+            label="Costume model"
+            value={costumeImageModel}
+            onPick={(next) => {
+              setCostumeImageModel(next);
+              setCostumeImageModelPref(next);
+            }}
+          />
+          <p className="text-[11px] text-muted-foreground">
+            Kontext is only recommended for costumes.
+          </p>
+        </div>
 
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
       </div>

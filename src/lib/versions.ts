@@ -2,6 +2,8 @@ export type GenerationTake<T> = {
   id: string;
   createdAt: number;
   value: T;
+  /** Image model id that produced this take, when it was generated. */
+  model?: string;
 };
 
 export function createTake<T>(value: T): GenerationTake<T> {
@@ -14,9 +16,11 @@ export function createTake<T>(value: T): GenerationTake<T> {
 
 export function appendTake<T>(
   takes: GenerationTake<T>[],
-  value: T
+  value: T,
+  model?: string
 ): { takes: GenerationTake<T>[]; selectedId: string; value: T } {
   const take = createTake(value);
+  if (model) take.model = model;
   return {
     takes: [...takes, take],
     selectedId: take.id,

@@ -12,7 +12,7 @@ import {
   mediaToDataUriOrNull,
   stashMedia,
 } from "@/lib/local-media";
-import { getImageModelPref } from "@/lib/model-prefs";
+import { getCostumeImageModelPref, getImageModelPref } from "@/lib/model-prefs";
 import { isTestModeEnabled, generationDelay } from "@/lib/test-mode";
 
 export const VOICE_PRESETS = [
@@ -201,8 +201,13 @@ async function stashPartialViews(
   return out;
 }
 
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
+
 async function requestViews(
-  body: Record<string, unknown>
+  body: Record<string, unknown>,
+  signal?: AbortSignal
 ): Promise<Partial<CharacterViews>> {
   const res = await fetch(
     "/api/generate/character",
@@ -210,6 +215,7 @@ async function requestViews(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal,
     })
   );
   const data = await readResponseJson<{
@@ -258,7 +264,8 @@ export async function generateCharacterViews(
   character: Character,
   attempt = 1,
   generateViews: CharacterViewKey[] = ["front", "side", "back"],
-  imageModel = getImageModelPref()
+  imageModel = getImageModelPref(),
+  signal?: AbortSignal
 ): Promise<CharacterViews> {
   const keys = generateViews.length
     ? generateViews
@@ -290,9 +297,10 @@ export async function generateCharacterViews(
       generateViews: keys,
       attempt,
       imageModel,
-    });
+    }, signal);
     return mergeViews(character.views, generated);
   } catch (error) {
+    if (isAbortError(error)) throw error;
     if (
       error instanceof Error &&
       (error.message === "missing_fal_key" ||
@@ -319,7 +327,9 @@ function authErrorMessage(code: string): string {
 export async function generateCostumeViews(
   character: Character,
   costume: CharacterCostume,
-  attempt = 1
+  attempt = 1,
+  imageModel = getCostumeImageModelPref(),
+  signal?: AbortSignal
 ): Promise<CharacterViews> {
   if (isTestModeEnabled()) {
     return sampleCostumeViews(character, costume, attempt);
@@ -335,10 +345,11 @@ export async function generateCostumeViews(
       costumeDescription: costume.description,
       generateViews: ["front", "side", "back"],
       attempt,
-      imageModel: getImageModelPref(),
-    });
+      imageModel,
+    }, signal);
     return mergeViews(null, generated);
   } catch (error) {
+    if (isAbortError(error)) throw error;
     if (
       error instanceof Error &&
       (error.message === "missing_fal_key" ||

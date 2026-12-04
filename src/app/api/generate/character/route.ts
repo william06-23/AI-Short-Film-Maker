@@ -26,6 +26,7 @@ import {
   imageLookMaxChars,
   parseImageModel,
 } from "@/lib/generation-models";
+import { bindRequestAbort, isAbortError } from "@/lib/request-abort";
 import { appendAnimeStyle, withAnimeStyle } from "@/lib/style";
 
 type ViewKey = "front" | "side" | "back";
@@ -221,6 +222,7 @@ function parseGenerateViews(value: unknown): ViewKey[] {
 }
 
 export async function POST(request: Request) {
+  bindRequestAbort(request.signal);
   try {
     // Gate before reading large media bodies. Fal spend is checked only for fal models.
     // With no access password set, local Anything V5 still runs (it does not spend fal credit).
@@ -652,6 +654,9 @@ export async function POST(request: Request) {
       views: generated,
     });
   } catch (error) {
+    if (isAbortError(error)) {
+      return NextResponse.json({ error: "aborted" }, { status: 499 });
+    }
     const message = error instanceof Error ? error.message : "Generation failed";
     console.error("[generate/character]", message);
     return NextResponse.json({ error: message }, { status: 500 });

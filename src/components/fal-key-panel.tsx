@@ -9,6 +9,7 @@ import {
   getVisitorFalKey,
   setAccessPassword,
   setVisitorFalKey,
+  subscribeGenerateAccess,
 } from "@/lib/fal-client";
 
 export function FalKeyPanel() {
@@ -16,19 +17,26 @@ export function FalKeyPanel() {
   const [password, setPassword] = useState("");
   const [falKey, setFalKey] = useState("");
   const [mode, setMode] = useState<"password" | "byok">("password");
+  const [savedPassword, setSavedPassword] = useState(false);
+  const [savedKey, setSavedKey] = useState(false);
 
   useEffect(() => {
     const storedKey = getVisitorFalKey();
     const storedPassword = getAccessPassword();
     setFalKey(storedKey);
     setPassword(storedPassword);
+    setSavedKey(Boolean(storedKey));
+    setSavedPassword(Boolean(storedPassword));
     if (storedPassword) setMode("password");
     else if (storedKey) setMode("byok");
     else setMode("password");
+    return subscribeGenerateAccess(() => {
+      setSavedKey(Boolean(getVisitorFalKey()));
+      setSavedPassword(Boolean(getAccessPassword()));
+    });
   }, []);
 
-  const ready =
-    mode === "byok" ? Boolean(falKey.trim()) : Boolean(password.trim());
+  const unlocked = savedKey || savedPassword;
 
   return (
     <div className="relative">
@@ -38,8 +46,8 @@ export function FalKeyPanel() {
         variant="outline"
         onClick={() => setOpen((value) => !value)}
       >
-        {ready
-          ? mode === "byok"
+        {unlocked
+          ? savedKey
             ? "Using your fal key"
             : "Host key unlocked"
           : "Unlock generate"}
@@ -97,13 +105,13 @@ export function FalKeyPanel() {
               size="xs"
               onClick={() => {
                 if (mode === "password") {
-                  setAccessPassword(password);
                   setVisitorFalKey("");
                   setFalKey("");
+                  setAccessPassword(password);
                 } else {
-                  setVisitorFalKey(falKey);
                   setAccessPassword("");
                   setPassword("");
+                  setVisitorFalKey(falKey);
                 }
                 setOpen(false);
               }}

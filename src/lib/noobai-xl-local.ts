@@ -1,16 +1,14 @@
 import "server-only";
 
-import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { promisify } from "node:util";
 
+import { execFileAbortable, throwIfAborted } from "@/lib/exec-abort";
 import { enqueueLocalGpu } from "@/lib/local-gpu-queue";
 import type { LocalViewId } from "@/lib/anything-v5-local";
 import { NOOBAI_XL } from "@/lib/noobai-xl";
-
-const execFileAsync = promisify(execFile);
+import { currentAbortSignal, isAbortError } from "@/lib/request-abort";
 
 export type NoobaiViewRequest = {
   id: LocalViewId;
@@ -85,19 +83,23 @@ async function runJob(
       PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True",
     };
 
+    const signal = currentAbortSignal();
+    throwIfAborted(signal);
     let stdout = "";
     try {
-      const result = await execFileAsync(
+      const result = await execFileAbortable(
         python,
         [script, "--job", jobPath, "--out-dir", outDir],
         {
           env: childEnv as unknown as NodeJS.ProcessEnv,
           maxBuffer: 20 * 1024 * 1024,
           timeout: 1_500_000,
-        }
+        },
+        signal
       );
       stdout = result.stdout;
     } catch (error) {
+      if (isAbortError(error)) throw error;
       const failed = error as Error & { stdout?: string; stderr?: string };
       stdout = failed.stdout ?? "";
       const parsed = stdout.trim() ? parseResult(stdout) : null;
@@ -127,5 +129,8 @@ async function runJob(
 export function generateNoobaiXlLocal(
   views: NoobaiViewRequest[]
 ): Promise<Partial<Record<LocalViewId, string>>> {
-  return enqueueLocalGpu(() => runJob(views));
+  return enqueueLocalGpu(() => {
+    throwIfAborted(currentAbortSignal());
+    return runJob(views);
+  });
 }

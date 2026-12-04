@@ -2,6 +2,22 @@
 
 const FAL_KEY_STORAGE = "shortstage.falKey";
 const PASSWORD_STORAGE = "shortstage.accessPassword";
+const AUTH_EVENT = "shortstage-auth";
+
+function notifyAuthChange() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(AUTH_EVENT));
+}
+
+export function hasGenerateAccess(): boolean {
+  return Boolean(getAccessPassword() || getVisitorFalKey());
+}
+
+export function subscribeGenerateAccess(onChange: () => void): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  window.addEventListener(AUTH_EVENT, onChange);
+  return () => window.removeEventListener(AUTH_EVENT, onChange);
+}
 
 export function getVisitorFalKey(): string {
   if (typeof window === "undefined") return "";
@@ -21,6 +37,7 @@ export function setVisitorFalKey(value: string) {
   } catch {
     // ignore
   }
+  notifyAuthChange();
 }
 
 export function getAccessPassword(): string {
@@ -41,6 +58,7 @@ export function setAccessPassword(value: string) {
   } catch {
     // ignore
   }
+  notifyAuthChange();
 }
 
 export function falFetchInit(init: RequestInit = {}): RequestInit {

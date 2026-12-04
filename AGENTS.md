@@ -44,8 +44,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Video default: **Vidu Q2** (`fal-ai/vidu/q2/reference-to-video`, default res `520p`); alt **MiniMax H3 Max**.
 - TTS: ElevenLabs v4 · Lipsync: local SadTalker (CUDA on the user’s machine via `SADTALKER_ROOT`).
 - Character images default to the **local** Anything V5 checkpoint (Williams CUDA env). NoobAI XL V-Pred is the other local image checkpoint (`NOOBAI_XL_CHECKPOINT`, same Python env). Fal Anything V5, Flux, and video still run on **fal cloud GPUs**. Local CUDA is also used for lipsync.
-- UI prefs: `src/components/model-settings.tsx` + `src/lib/model-prefs.ts`.
-- Leads vs NPCs + per-view upload/generate: `src/components/character-card.tsx`.
+- UI prefs: `src/components/model-settings.tsx` + `src/lib/model-prefs.ts`. Character image and costume image are separate (`shortstage.imageModel` and `shortstage.costumeImageModel`). Kontext is only recommended for costumes.
+- Leads vs NPCs + per-view upload/generate: `src/components/character-card.tsx`. Stop aborts the in-flight character or costume request. Each take stores the model id and the card shows “Generated with …”. Saving the session password or fal key clears a leftover “Unlock generate” error on the card.
 
 | Step | Endpoint | Code |
 |------|----------|------|
@@ -115,6 +115,7 @@ Do **not** invent a second app shell. Extend `FilmStudio` state and the matching
 - `voiceDescription` feeds ElevenLabs voice picking.
 - Regenerations append `viewTakes` / `mediaTakes` / dialogue `takes`; left/right pager chooses which version is selected. Old takes stay until Accept (and remain browsable).
 - If the look text, NPC outfit text, or reference photo changed since the shown views, regenerate does not lock to the previous front. It uses the current text and the current reference photo. Unchanged inputs still lock side/back to the current front.
+- Character and costume model menus are independent. Stop aborts that request. The selected take records `model` and the card shows it. A saved password or fal key clears a stale unlock error.
 
 ### Produce
 
