@@ -18,9 +18,9 @@ export const IMAGE_MODEL_OPTIONS: {
   { id: IMAGE_MODELS.anythingV5Local, label: "Anything V5 local (free)" },
   { id: IMAGE_MODELS.anythingV5, label: "Anything V5 online (cheap)" },
   { id: IMAGE_MODELS.noobaiXlVpred, label: "NoobAI XL V-Pred (local)" },
-  { id: IMAGE_MODELS.flux, label: "Flux (expensive)" },
-  { id: IMAGE_MODELS.flux2Pro, label: "Flux 2 Pro" },
-  { id: IMAGE_MODELS.flux2ProKontext, label: "Flux 2 Pro + Kontext" },
+  { id: IMAGE_MODELS.flux, label: "Flux (mid price)" },
+  { id: IMAGE_MODELS.flux2Pro, label: "Flux 2 Pro (expensive)" },
+  { id: IMAGE_MODELS.flux2ProKontext, label: "Flux 2 Pro + Kontext (expensive)" },
 ];
 
 export const VIDEO_MODELS = {

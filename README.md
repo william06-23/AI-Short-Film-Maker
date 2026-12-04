@@ -16,7 +16,7 @@ Double-click `Start Shortstage.bat` in the project folder. It uses relative path
 
 | Step | Name | Model | What you do |
 |------|------|-------|-------------|
-| 1 | **Character design** | **Anything V5 local (free)** (default), **NoobAI XL V-Pred (local)**, **Anything V5 online (cheap)**, **Flux (expensive)**, **Flux 2 Pro**, or **Flux 2 Pro + Kontext** | Full-width cast cards. Upload and/or generate front/side/back. **Lead** = gray base + costumes; **NPC** = one outfit. Text required. Anything V5 and Flux can use a reference photo (IP-Adapter). NoobAI XL V-Pred is text-only and uses v-prediction. Flux 2 Pro draws the base character. Flux 2 Pro + Kontext swaps costumes with Kontext. |
+| 1 | **Character design** | **Anything V5 local (free)** (default), **NoobAI XL V-Pred (local)**, **Anything V5 online (cheap)**, **Flux (mid price)**, **Flux 2 Pro (expensive)**, or **Flux 2 Pro + Kontext (expensive)** | Full-width cast cards. Upload and/or generate front/side/back. **Lead** = gray base + costumes; **NPC** = one outfit. Text required. Anything V5 and Flux can use a reference photo (IP-Adapter). NoobAI XL V-Pred is text-only and uses v-prediction. Flux 2 Pro draws the base character. Flux 2 Pro + Kontext swaps costumes with Kontext. |
 | 2 | **Scene planning** | — | Design each scene: title, description, cast + costume. |
 | 3 | **Generate & edit** | **Vidu Q2** (default) or **MiniMax H3 Max** | Silent acting clips from cast refs. Duration is per-clip; Vidu resolution defaults to **520p** (~480). Switch models in **Models**. |
 | 4 | **Audio & lipsync** | **ElevenLabs v4 TTS** + **SadTalker** (local) | Write the script. Generate builds voice audio + lipsync video per line. |
@@ -96,8 +96,8 @@ Two menu choices. Both draw the base character (and an NPC’s single outfit) wi
 
 | | |
 |--|--|
-| **Flux 2 Pro** | Base, NPC, and costumes stay on Flux 2 Pro. A costume edits the accepted base (`fal-ai/flux-2-pro/edit`). |
-| **Flux 2 Pro + Kontext** | Base and NPC still use Flux 2 Pro. A lead costume is an edit of the accepted base through `fal-ai/flux-kontext/dev` (28 steps, guidance 2.5, `resolution_mode: match_input`). |
+| **Flux 2 Pro (expensive)** | Base, NPC, and costumes stay on Flux 2 Pro. A costume edits the accepted base (`fal-ai/flux-2-pro/edit`). |
+| **Flux 2 Pro + Kontext (expensive)** | Base and NPC still use Flux 2 Pro. A lead costume is an edit of the accepted base through `fal-ai/flux-kontext/dev` (28 steps, guidance 2.5, `resolution_mode: match_input`). |
 | **Size** | `portrait_4_3` for Flux 2 Pro. Kontext matches the source image. |
 | **Accepts images?** | Front can start from a reference photo via the edit endpoint. Costumes need the accepted base front. |
 | **Outputs** | JPEG stills, one per requested view. |
