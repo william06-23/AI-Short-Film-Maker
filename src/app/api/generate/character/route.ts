@@ -26,7 +26,7 @@ import {
   imageLookMaxChars,
   parseImageModel,
 } from "@/lib/generation-models";
-import { withAnimeStyle } from "@/lib/style";
+import { appendAnimeStyle, withAnimeStyle } from "@/lib/style";
 
 type ViewKey = "front" | "side" | "back";
 type Mode = "base" | "costume" | "npc";
@@ -459,7 +459,9 @@ export async function POST(request: Request) {
             Record<string, unknown>,
             { images: FalFile[] }
           >(client, FAL_MODELS.fluxKontextDev, {
-            prompt: kontextCostumePrompt({ costumeDescription, view }),
+            prompt: appendAnimeStyle(
+              kontextCostumePrompt({ costumeDescription, view })
+            ),
             image_url: supportImageUrl,
             num_inference_steps: 28,
             guidance_scale: 2.5,
@@ -478,7 +480,9 @@ export async function POST(request: Request) {
             Record<string, unknown>,
             { images: FalFile[] }
           >(client, FAL_MODELS.flux2ProEdit, {
-            prompt: flux2EditPrompt({ mode, costumeDescription, view }),
+            prompt: appendAnimeStyle(
+              flux2EditPrompt({ mode, costumeDescription, view })
+            ),
             image_urls: [supportImageUrl],
             image_size: "portrait_4_3",
             output_format: "jpeg",
@@ -494,13 +498,15 @@ export async function POST(request: Request) {
           Record<string, unknown>,
           { images: FalFile[] }
         >(client, FAL_MODELS.flux2Pro, {
-          prompt: flux2TextPrompt({
-            mode,
-            name,
-            description,
-            costumeDescription,
-            view,
-          }),
+          prompt: appendAnimeStyle(
+            flux2TextPrompt({
+              mode,
+              name,
+              description,
+              costumeDescription,
+              view,
+            })
+          ),
           image_size: "portrait_4_3",
           output_format: "jpeg",
           seed,

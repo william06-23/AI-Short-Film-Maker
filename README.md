@@ -99,6 +99,7 @@ Two menu choices. Both draw the base character (and an NPC’s single outfit) wi
 | **Flux 2 Pro (expensive)** | Base, NPC, and costumes stay on Flux 2 Pro. A costume edits the accepted base (`fal-ai/flux-2-pro/edit`). |
 | **Flux 2 Pro + Kontext (expensive)** | Base and NPC still use Flux 2 Pro. A lead costume is an edit of the accepted base through `fal-ai/flux-kontext/dev` (28 steps, guidance 2.5, `resolution_mode: match_input`). |
 | **Size** | `portrait_4_3` for Flux 2 Pro. Kontext matches the source image. |
+| **Style** | The server appends the anime style line after the prompt. It is not shown in the text box. |
 | **Accepts images?** | Front can start from a reference photo via the edit endpoint. Costumes need the accepted base front. |
 | **Outputs** | JPEG stills, one per requested view. |
 
