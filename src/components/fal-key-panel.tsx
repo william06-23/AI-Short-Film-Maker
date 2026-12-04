@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,10 @@ export function FalKeyPanel() {
   const [mode, setMode] = useState<"password" | "byok">("password");
   const [savedPassword, setSavedPassword] = useState(false);
   const [savedKey, setSavedKey] = useState(false);
+  const buttonRef = useRef<HTMLDivElement>(null);
+  const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(
+    null
+  );
 
   useEffect(() => {
     const storedKey = getVisitorFalKey();
@@ -36,10 +41,29 @@ export function FalKeyPanel() {
     });
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    function place() {
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setAnchor({
+        top: rect.bottom + 8,
+        right: Math.max(8, window.innerWidth - rect.right),
+      });
+    }
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
+
   const unlocked = savedKey || savedPassword;
 
   return (
-    <div className="relative">
+    <div className="relative" ref={buttonRef}>
       <Button
         type="button"
         size="xs"
@@ -52,8 +76,13 @@ export function FalKeyPanel() {
             : "Host key unlocked"
           : "Unlock generate"}
       </Button>
-      {open && (
-        <div className="absolute top-full right-0 z-40 mt-2 w-80 rounded-xl border border-border/80 bg-card p-3 shadow-lg">
+      {open &&
+        anchor &&
+        createPortal(
+        <div
+          className="fixed z-[200] w-80 rounded-xl border border-border/80 bg-card p-3 shadow-lg"
+          style={{ top: anchor.top, right: anchor.right }}
+        >
           <p className="text-[11px] text-muted-foreground">
             Host password or your fal key. Session only.
           </p>
@@ -132,8 +161,9 @@ export function FalKeyPanel() {
               Clear
             </Button>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }
