@@ -7,7 +7,7 @@ export async function GET() {
     models: {
       characterDefault: "local Anything V5 (anything-v5.safetensors)",
       characterAlt:
-        "fal Anything V5 via fal-ai/lora, or fal-ai/flux/dev (+ flux-general IP-Adapter)",
+        "local NoobAI XL V-Pred 1.0, fal Anything V5 via fal-ai/lora, or fal-ai/flux/dev (+ flux-general IP-Adapter)",
       videoDefault: "fal-ai/vidu/q2/reference-to-video",
       videoAlt: "minimax/h3-max/reference-to-video",
       tts: "elevenlabs/tts/eleven-v4 (model_id eleven_v4)",

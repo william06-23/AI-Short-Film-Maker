@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
+import { enqueueLocalGpu } from "@/lib/local-gpu-queue";
+
 const execFileAsync = promisify(execFile);
 
 export type LocalViewId = "front" | "side" | "back";
@@ -28,17 +30,6 @@ type JobView = {
   reference: JobReference;
   scale: number;
 };
-
-let queue: Promise<unknown> = Promise.resolve();
-
-function enqueue<T>(task: () => Promise<T>): Promise<T> {
-  const run = queue.then(task, task);
-  queue = run.then(
-    () => undefined,
-    () => undefined
-  );
-  return run;
-}
 
 function extensionFor(dataUri: string): string {
   const mime = /^data:([^;,]+)/.exec(dataUri)?.[1] ?? "";
@@ -192,5 +183,5 @@ async function runJob(
 export function generateAnythingV5Local(
   views: LocalViewRequest[]
 ): Promise<Partial<Record<LocalViewId, string>>> {
-  return enqueue(() => runJob(views));
+  return enqueueLocalGpu(() => runJob(views));
 }

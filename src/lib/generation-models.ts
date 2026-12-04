@@ -3,6 +3,7 @@
 export const IMAGE_MODELS = {
   anythingV5Local: "anything-v5-local",
   anythingV5: "anything-v5",
+  noobaiXlVpred: "noobai-xl-vpred",
   flux: "flux",
 } as const;
 
@@ -14,6 +15,7 @@ export const IMAGE_MODEL_OPTIONS: {
 }[] = [
   { id: IMAGE_MODELS.anythingV5Local, label: "Anything V5 local (free)" },
   { id: IMAGE_MODELS.anythingV5, label: "Anything V5 online (cheap)" },
+  { id: IMAGE_MODELS.noobaiXlVpred, label: "NoobAI XL V-Pred (local)" },
   { id: IMAGE_MODELS.flux, label: "Flux (expensive)" },
 ];
 
@@ -70,6 +72,7 @@ export function parseImageModel(value: unknown): ImageModelId {
   if (value === IMAGE_MODELS.flux) return IMAGE_MODELS.flux;
   if (value === IMAGE_MODELS.anythingV5) return IMAGE_MODELS.anythingV5;
   if (value === IMAGE_MODELS.anythingV5Local) return IMAGE_MODELS.anythingV5Local;
+  if (value === IMAGE_MODELS.noobaiXlVpred) return IMAGE_MODELS.noobaiXlVpred;
   return DEFAULT_IMAGE_MODEL;
 }
 

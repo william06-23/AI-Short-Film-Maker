@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { generateAnythingV5Local } from "@/lib/anything-v5-local";
+import { generateNoobaiXlLocal } from "@/lib/noobai-xl-local";
+import { NOOBAI_XL } from "@/lib/noobai-xl";
 import { requireCallerGate, requireFalAccess } from "@/lib/api-auth";
 import {
   assertDataUriOrEmpty,
@@ -115,6 +117,34 @@ function localViewPrompt(opts: {
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+function noobaiViewPrompt(opts: {
+  mode: Mode;
+  name: string;
+  description: string;
+  costumeDescription: string;
+  view: ViewKey;
+}): string {
+  const look = opts.description.trim();
+  const person = opts.name.trim() || "one character";
+  const angle =
+    opts.view === "front"
+      ? "front view, facing camera"
+      : opts.view === "side"
+        ? "side view, profile"
+        : "back view, facing away";
+  const outfit =
+    opts.mode === "costume" || opts.mode === "npc"
+      ? opts.costumeDescription.trim() || "distinct costume"
+      : "plain medium-gray shirt and pants, no logos";
+  return [
+    NOOBAI_XL.promptPrefix,
+    look,
+    `${person}, ${angle}, full body, solo`,
+    `wearing ${outfit}`,
+    "neutral studio backdrop, even lighting, no text",
+  ].join(", ");
 }
 
 function parseMode(value: unknown): Mode {
@@ -256,6 +286,40 @@ export async function POST(request: Request) {
       const views = await generateAnythingV5Local(planned);
       return NextResponse.json({
         provider: "anything-v5-local",
+        imageModel,
+        mode,
+        authSource,
+        views,
+      });
+    }
+
+    if (imageModel === IMAGE_MODELS.noobaiXlVpred) {
+      const limited = rateLimit(
+        rateKey,
+        "character-noobai",
+        8,
+        undefined,
+        undefined,
+        generateViews.length
+      );
+      if (limited) return limited;
+
+      const promptFor = (view: ViewKey) =>
+        noobaiViewPrompt({
+          mode,
+          name,
+          description,
+          costumeDescription,
+          view,
+        });
+      const planned = generateViews.map((view, index) => ({
+        id: view,
+        prompt: promptFor(view),
+        seed: attempt * 1000 + index * 17,
+      }));
+      const views = await generateNoobaiXlLocal(planned);
+      return NextResponse.json({
+        provider: "noobai-xl-vpred",
         imageModel,
         mode,
         authSource,

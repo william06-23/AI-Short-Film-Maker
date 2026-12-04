@@ -40,16 +40,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Models (wired)
 
-- Image default: **Anything V5 local (free)** (CUDA checkpoint via `scripts/anything_v5_infer.py`). Dropdown also keeps **Anything V5 online (cheap)** (`fal-ai/lora`) and **Flux (expensive)**. Text + optional reference images (IP-Adapter when an image is present).
+- Image default: **Anything V5 local (free)** (CUDA checkpoint via `scripts/anything_v5_infer.py`). Dropdown also keeps **NoobAI XL V-Pred (local)** (`scripts/noobai_xl_infer.py`, Euler + `v_prediction`), **Anything V5 online (cheap)** (`fal-ai/lora`), and **Flux (expensive)**. Anything V5 and Flux take optional reference images (IP-Adapter). NoobAI XL V-Pred is text-only.
 - Video default: **Vidu Q2** (`fal-ai/vidu/q2/reference-to-video`, default res `520p`); alt **MiniMax H3 Max**.
 - TTS: ElevenLabs v4 · Lipsync: local SadTalker (CUDA on the user’s machine via `SADTALKER_ROOT`).
-- Character images default to the **local** Anything V5 checkpoint (Williams CUDA env). Fal Anything V5, Flux, and video still run on **fal cloud GPUs**. Local CUDA is also used for lipsync.
+- Character images default to the **local** Anything V5 checkpoint (Williams CUDA env). NoobAI XL V-Pred is the other local image checkpoint (`NOOBAI_XL_CHECKPOINT`, same Python env). Fal Anything V5, Flux, and video still run on **fal cloud GPUs**. Local CUDA is also used for lipsync.
 - UI prefs: `src/components/model-settings.tsx` + `src/lib/model-prefs.ts`.
 - Leads vs NPCs + per-view upload/generate: `src/components/character-card.tsx`.
 
 | Step | Endpoint | Code |
 |------|----------|------|
-| Characters / costumes | Anything V5 local (free), Anything V5 online (cheap) via `fal-ai/lora`, or Flux (expensive) | `api/generate/character` |
+| Characters / costumes | Anything V5 local (free), NoobAI XL V-Pred (local), Anything V5 online (cheap) via `fal-ai/lora`, or Flux (expensive) | `api/generate/character` |
 | Silent clips | Vidu Q2 (default) or MiniMax H3 Max | `api/generate/clip` |
 | Voice | `elevenlabs/tts/eleven-v4` | `api/generate/tts` |
 | Lipsync | Local SadTalker | `api/generate/lipsync` + `scripts/sadtalker_infer.py` |
@@ -96,7 +96,10 @@ src/
     fal-server.ts            # server-only fal client + upload
     characters.ts / clips.ts / audio.ts
     media.ts / test-mode.ts / types.ts
+    noobai-xl.ts
 scripts/sadtalker_infer.py
+scripts/anything_v5_infer.py
+scripts/noobai_xl_infer.py
 ```
 
 Do **not** invent a second app shell. Extend `FilmStudio` state and the matching step component.
